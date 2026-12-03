@@ -243,35 +243,47 @@ a { color: inherit; text-decoration: none; }
 }
 ::-webkit-scrollbar-thumb:hover { background: var(--muted); }
 
-/* ---------- Custom cursor (fine-pointer devices only) ---------- */
-.has-cursor, .has-cursor a, .has-cursor button, .has-cursor .btn,
-.has-cursor .gallery img { cursor: none; }
-.cursor-dot, .cursor-ring {
-  position: fixed; top: 0; left: 0; pointer-events: none; z-index: 9999;
-  border-radius: 50%; opacity: 0;
+html.has-glass-cursor,
+html.has-glass-cursor * { cursor: none !important; }
+
+.glass-cursor {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-cursor);
+  pointer-events: none;
 }
-.cursor-dot { transition: opacity .2s ease; }
-.cursor-dot { width: 6px; height: 6px; margin: -3px 0 0 -3px; background: var(--accent-strong); }
-/* liquid-glass cursor */
-.cursor-ring {
-  width: 36px; height: 36px; margin: -18px 0 0 -18px;
+
+.glass-cursor-dot, .glass-cursor-ring {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border-radius: 50%;
+  opacity: 0;
+  transition: opacity .18s ease;
+}
+
+.glass-cursor-dot {
+  width: 6px;
+  height: 6px;
+  margin: -3px 0 0 -3px;
+  background: var(--accent-ink);
+}
+
+.glass-cursor-ring {
+  width: 36px;
+  height: 36px;
+  margin: -18px 0 0 -18px;
   border: 1px solid rgba(255,255,255,.7);
   background: rgba(255,255,255,.08);
   -webkit-backdrop-filter: blur(4px) saturate(1.6) brightness(1.05);
-          backdrop-filter: blur(4px) saturate(1.6) brightness(1.05);
-  box-shadow: 0 2px 12px rgba(6,35,74,.20),
+  backdrop-filter: blur(4px) saturate(1.6) brightness(1.05);
+  box-shadow: 0 2px 12px rgba(6,35,74,.2),
               inset 0 1px 2px rgba(255,255,255,.65),
               inset 0 -3px 7px rgba(0,53,107,.16);
-  transition: width .22s ease, height .22s ease, margin .22s ease, background-color .22s ease, border-color .22s ease, opacity .18s ease;
 }
-.cursor-ring.grow {
-  width: 62px; height: 62px; margin: -31px 0 0 -31px;
-  background: rgba(0,53,107,.05); border-color: rgba(0,53,107,.35);
-}
-.cursor-dot { transition: opacity .18s ease; }
-.cursor-ready .cursor-dot { opacity: 1; }                  /* small blue dot always visible */
-.cursor-ready.cursor-bare .cursor-ring { opacity: 1; }     /* glass ring only over the bare grid */
-.cursor-dot { --accent-strong: #00356b; }
+
+.has-glass-cursor .glass-cursor-dot,
+.has-glass-cursor .glass-cursor.is-bare .glass-cursor-ring { opacity: 1; }
 
 /* ============================================================================
    TEXT REVEAL (masked words)
