@@ -254,15 +254,22 @@ a { color: inherit; text-decoration: none; }
   visibility: hidden;
 }
 
+.circle-cursor::before,
 .circle-cursor::after {
   content: "";
   position: absolute;
-  inset: 0;
-  transform: rotate(var(--cursor-angle, 0rad)) scale(var(--cursor-stretch, 1), var(--cursor-squash, 1));
-  transition: transform 95ms ease-out;
-  border: 1px solid color-mix(in srgb, var(--accent-ink) 65%, transparent);
   border-radius: 50%;
-  background: color-mix(in srgb, var(--accent-ink) 20%, transparent);
+}
+
+.circle-cursor::before {
+  inset: 0;
+  border: 1px solid color-mix(in srgb, var(--accent-ink) 85%, transparent);
+  background: color-mix(in srgb, var(--bg-2) 72%, transparent);
+}
+
+.circle-cursor::after {
+  inset: 4px;
+  background: var(--accent-ink);
 }
 
 .circle-cursor-active .circle-cursor { visibility: visible; }
