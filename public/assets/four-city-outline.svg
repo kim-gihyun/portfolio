@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 380">
+<title>Hong Kong, New York, Seoul and Istanbul waterfront skyline</title>
+<defs>
+ <linearGradient id="facade" x2="0" y2="1" gradientUnits="objectBoundingBox">
+  <stop stop-color="#3b88be" stop-opacity=".28"/><stop offset="1" stop-color="#143047" stop-opacity=".04"/>
+ </linearGradient>
+ <linearGradient id="line"><stop stop-color="#70cdfa"/><stop offset=".47" stop-color="#c0e3fa"/><stop offset="1" stop-color="#ffd298"/></linearGradient>
+ <linearGradient id="reflection" x2="0" y2="1" gradientUnits="objectBoundingBox">
+  <stop stop-color="white" stop-opacity=".36"/><stop offset=".95" stop-color="white" stop-opacity="0"/>
+ </linearGradient>
+ <mask id="water"><path fill="url(#reflection)" d="M0 284H1600V380H0z"/></mask>
+ <pattern id="windows" width="11" height="13" patternUnits="userSpaceOnUse"><path d="M4 4h2" stroke="#bde6ff" stroke-opacity=".28"/></pattern>
+</defs>
+<g fill="none" stroke="#6ca0c1" stroke-width="1.1" opacity=".34">
+ <path d="M0 235q36-20 66-46t56-22q19 2 44-20t54 4q24 28 76 44t100 29"/>
+ <path d="M780 264q43-17 79-50t68-54q17-7 32 3l41 34q41 22 81 49"/>
+ <path d="M1198 263q55-30 87-37 40-10 69-28 62-35 124 7 39 27 122 46"/>
+ <path d="M0 270h35v-19h19v-16h24v19h21v16h33m147 1h26v-45h22v21h25v-33h24v38h24v16m333 3h22v-24h26v-22h31v34h24v-14h22v29m221-7h23v-27h28v15h26v-34h20v41h48m267 3h25v-24h32v22h24v-14h39"/>
+</g>
+<g id="buildings" fill="url(#facade)" stroke="url(#line)" stroke-width="1.45" stroke-linejoin="round">
+ <!-- Hong Kong: Convention Centre, IFC, Bank of China Tower and Central Plaza -->
+ <path d="M2 281v-20q33-21 77-8 13-22 45-24l20 7 21 25v20Z M32 265q47-5 91-26m-39 23 45-22"/>
+ <path d="M118 281V121l5-10V86l9-13h9l8 13v25l5 10v160Z M127 111V96m9-23v208m9-170V97"/>
+ <path d="M164 281V156l23-15v-33l7-5V85m5 15v33l29-20v-11m0 11v168Z M164 156l64 37-64 39 64 42m0-161-64 119m23-91v140"/>
+ <path d="M239 281v-88l9-13v-28l12-16 11 16v28l9 13v88Z M260 136v-29m-12 74h23m-22 15h21v85"/>
+ <path d="M295 281v-33h12v-35h22v68m10 0v-52h13v-8h17v60m-92 0h95"/>
+ <!-- New York: Brooklyn Bridge, One World Trade, Empire State and Chrysler -->
+ <path d="M345 281q42-23 81-23t87 23m-151-9v-32h19v25m63-6v-24h20v28m-100-21q50 36 95-4m-87 14v15m14-9v5m43-3v3m14-11v8" fill="none"/>
+ <path d="M480 281l6-108 8-10h17l8 10 5 108Z M495 163v-28h14v28m-7-28V97m-16 77 37 107m-4-107-39 107"/>
+ <path d="M531 281v-77h8v-26h14v-18h5v-20h8v-36h3v36h7v20h7v18h13v26h8v77Z M539 204h57m-43-26h30m-20 8v95m12-95v95"/>
+ <path d="M616 281v-78h7v-16h7v-9q4-16 13-23 9 7 13 23v9h7v16h7v78Z M643 155v-39m-13 66h26m-33 11h40m-37 24h34m-28 1v63m12-63v63m11-63v63"/>
+ <path d="M681 281v-40h17v-31h15v-7h14v78m9 0v-51l11-8h20v59m-96 0h123"/>
+ <!-- Seoul: Namsan, N Seoul Tower and Lotte World Tower -->
+ <path d="M799 281q39-12 63-32t55-32q22-4 43 11t57 29 60 24Z"/>
+ <path d="M909 220l5-45h-9v-9l7-5v-10l6-3 2-26h3l2 26 6 3v10l7 5v9h-9l5 49Z M921 122V97m-12 71h24m-18-12h13m-13 24h13"/>
+ <path d="M1031 281q3-84 15-132 4-18 10-29 7 11 11 29 12 48 15 132Z M1056 120V97m0 35v149m-13-91q13-5 26 0m-30 25q17-5 34 0m-37 29q20-5 40 0"/>
+ <path d="M1088 281v-45h13v-7h16v7h13v45m7 0v-38h12v-13h17v51m8 0v-36h23v36m-100-42v42m21-42v42"/>
+ <!-- Istanbul: Galata Tower and Hagia Sophia -->
+ <path d="M1205 281v-46h-4l9-8 19-34 18 34 8 8h-4v46Z M1229 193v-13m-22 59h43m-35 8v10m14-10v10m12-10v10m-28 10h33"/>
+ <path d="M1272 281v-25h11v-17h12q6-11 20-13l7-2q5-27 31-38l2-9 2 9q27 11 31 38l7 2q14 2 20 13h12v17h13v25Z M1296 239h118m-93-15h67m-49-1q2-20 15-35m18 35q-3-21-16-35m-65 69h131m-117 8v16m22-16v16m29-16v16m26-16v16m21-16v16"/>
+ <path id="minaret" d="M1280 281l3-79h-3v-4h3l1-24 3-11 3 11 1 24h3v4h-3l3 79Z M1287 163v-9"/>
+ <use href="#minaret" transform="translate(19 -9)"/><use href="#minaret" transform="translate(125 -14)"/><use href="#minaret" transform="translate(149 1)"/>
+ <path d="M1450 281v-32h14v-13h26v45m7 0v-39h12v-16l18-10 18 10v16h11v39m10 0v-22h12v-13h22v35"/>
+</g>
+<path d="M124 124h28v155h-28zm45 40h57v115h-57zm383 43h39v72h-39zm69 15h44v57h-44zm423-8h27v65h-27z" fill="url(#windows)"/>
+<path d="M0 282H1600" stroke="url(#line)" opacity=".5"/>
+<g mask="url(#water)">
+ <use href="#buildings" transform="translate(0 566) scale(1 -1)" opacity=".48"/>
+ <g fill="none" stroke="url(#line)" stroke-linecap="round">
+  <path d="M12 296h65m51 0h63m39 0h95m86 0h54m67 0h70m56 0h60m84 0h82m57 0h66m27 0h67m87 0h70m33 0h74m64 0h83"/>
+  <path d="M35 312h115m49 5h52m91-6h109m44 6h131m77-7h67m48 6h85m58-4h103m67 4h81m55-5h140m57 4h110"/>
+  <path d="M78 337h155m202-7h103m72 10h70m210-3h126m235 3h118m99-8h93"/>
+ </g>
+</g>
+</svg>

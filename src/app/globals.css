@@ -95,14 +95,11 @@ html {
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
   scroll-behavior: smooth;
-  /* page bg lives on <html> so the cursor halo/grid-reveal (z-index:-1, child
-     of <body>) sit above it but behind content */
   background-color: var(--bg);
   background-image:
-    linear-gradient(var(--line-2) 1px, transparent 1px),
-    linear-gradient(90deg, var(--line-2) 1px, transparent 1px);
-  background-size: 96px 96px, 96px 96px;
-  background-position: -1px -1px;
+    radial-gradient(ellipse at 18% 36%, rgb(57 151 219 / .17), transparent 65%),
+    linear-gradient(145deg, var(--bg), color-mix(in srgb, var(--bg) 76%, #4a9cdd));
+  background-attachment: fixed;
   transition: background-color 0.5s var(--ease-out-quart);
 }
 @media (prefers-reduced-motion: reduce) {
@@ -235,11 +232,6 @@ a { color: inherit; text-decoration: none; }
   }
 }
 
-/* hide native cursor only when our drafting cursor is active (fine pointers) */
-@media (pointer: fine) {
-  html.has-xcur, html.has-xcur * { cursor: none !important; }
-}
-
 /* thin custom scrollbar */
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-track { background: transparent; }
@@ -250,70 +242,23 @@ a { color: inherit; text-decoration: none; }
 }
 ::-webkit-scrollbar-thumb:hover { background: var(--muted); }
 
-/* ============================================================================
-   DRAFTING CURSOR (crosshair guides · coordinates · grid-snap · bracket lock)
-   ========================================================================== */
-.xcur span, .xcur i { position: fixed; left: 0; top: 0; pointer-events: none; }
-.xcur > span { z-index: var(--z-cursor); opacity: 0; transition: opacity 0.25s ease; }
-html.xcur-on .xcur > span { opacity: 1; }
-.xc-h { width: 100vw; height: 1px; background: color-mix(in oklch, var(--accent) 34%, transparent); }
-.xc-v { height: 100vh; width: 1px; background: color-mix(in oklch, var(--accent) 34%, transparent); }
-.xc-dot { width: 5px; height: 5px; margin: -2.5px 0 0 -2.5px; border-radius: 50%; background: var(--accent-ink); }
-.xc-snap {
-  width: 11px; height: 11px; margin: -5.5px 0 0 -5.5px;
-  background:
-    linear-gradient(var(--accent) 0 0) center / 100% 1.5px no-repeat,
-    linear-gradient(90deg, var(--accent) 0 0) center / 1.5px 100% no-repeat;
-  transition: transform 0.1s ease-out, opacity 0.25s ease;
+.circle-cursor {
+  position: fixed;
+  top: -12px;
+  left: -12px;
+  z-index: var(--z-cursor);
+  width: 24px;
+  height: 24px;
+  border: 1px solid color-mix(in srgb, var(--accent-ink) 65%, transparent);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--accent-ink) 20%, transparent);
+  pointer-events: none;
+  visibility: hidden;
 }
-.xc-read {
-  font-family: var(--font-mono); font-size: 0.56rem; line-height: 1; letter-spacing: 0.1em; white-space: pre;
-  color: var(--accent-ink); background: color-mix(in oklch, var(--bg) 85%, transparent);
-  border: 1px solid var(--line); padding: 3px 6px;
-}
-.xc-box { opacity: 0 !important; transition: transform 0.16s cubic-bezier(0.2,0.8,0.2,1), width 0.16s cubic-bezier(0.2,0.8,0.2,1), height 0.16s cubic-bezier(0.2,0.8,0.2,1), opacity 0.15s ease; }
-.xcur.lock .xc-box { opacity: 1 !important; }
-.xc-box i { position: absolute; width: 9px; height: 9px; border: 1.5px solid var(--accent-ink); }
-.xc-box .b1 { left: 0; top: 0; border-right: 0; border-bottom: 0; }
-.xc-box .b2 { right: 0; top: 0; left: auto; border-left: 0; border-bottom: 0; }
-.xc-box .b3 { left: 0; bottom: 0; top: auto; border-right: 0; border-top: 0; }
-.xc-box .b4 { right: 0; bottom: 0; left: auto; top: auto; border-left: 0; border-top: 0; }
-.xcur.lock .xc-h, .xcur.lock .xc-v { opacity: 0.14; }
-.xcur.lock .xc-snap, .xcur.lock .xc-read { opacity: 0; }
-.xcur.quiet .xc-read, .xcur.quiet .xc-snap { opacity: 0 !important; }
 
-/* blueprint dot-grid revealed by a looming halo around the cursor (z-index:-1).
-   The grid is pinned to the page (JS counter-moves background-position); only
-   the light moves, so it reads as a flashlight over the drawing, not a sticker.
-   --halo (set from JS) is the mask radius — it blooms with cursor speed. */
-.cursor-field {
-  position: fixed; top: 0; left: 0; z-index: -1; pointer-events: none;
-  width: 720px; height: 720px; margin: -360px 0 0 -360px;
-  opacity: 0; transition: opacity 0.22s ease; will-change: transform;
-  background-image: radial-gradient(color-mix(in oklch, var(--accent) 62%, transparent) 1.3px, transparent 1.4px);
-  background-size: 26px 26px;
-  -webkit-mask: radial-gradient(circle var(--halo, 260px) at center, #000 0%, rgba(0,0,0,0.35) 46%, transparent 72%);
-          mask: radial-gradient(circle var(--halo, 260px) at center, #000 0%, rgba(0,0,0,0.35) 46%, transparent 72%);
-}
-/* soft core that breathes while the cursor rests — the halo looms, never sits */
-.cursor-field::after {
-  content: ""; position: absolute; inset: 22%; border-radius: 50%;
-  background: radial-gradient(circle, var(--glow), transparent 62%);
-  animation: haloLoom 4.4s ease-in-out infinite;
-}
-@keyframes haloLoom {
-  0%, 100% { transform: scale(0.82); opacity: 0.2; }
-  50%      { transform: scale(1.06); opacity: 0.42; }
-}
-html.xcur-on .cursor-field { opacity: 0.9; }
-/* over interactive targets the halo brightens (JS also eases up its reach) */
-.cursor-field.hot {
-  background-image: radial-gradient(color-mix(in oklch, var(--accent) 80%, transparent) 1.45px, transparent 1.55px);
-}
-html.xcur-on .cursor-field.hot { opacity: 1; }
-
-@media (pointer: coarse), (prefers-reduced-motion: reduce) { .xcur, .cursor-field { display: none; } }
-
+.circle-cursor-active .circle-cursor { visibility: visible; }
+html.circle-cursor-active,
+html.circle-cursor-active * { cursor: none; }
 /* ============================================================================
    TEXT REVEAL (masked words)
    ========================================================================== */
@@ -1350,7 +1295,6 @@ html:not(.js) .preloader { display: none; }
 .home-map{padding-top:2rem}
 .nav-link{font-size:1rem}
 @media(max-width:600px){.home-name{font-size:clamp(3.8rem,16vw,5.5rem)}.home-tagline{font-size:1.2rem}.home-map .section-head{gap:1rem}.home-model-cap{font-size:.6rem}}
-@media(prefers-reduced-motion:reduce){.cursor-field,.xcur{display:none!important}.has-xcur,.has-xcur *{cursor:auto!important}}
 
 /* A quiet name, with a field of links waiting behind it. */
 .home-reveal{min-height:100svh;display:flex;align-items:center;padding-top:5rem;overflow:hidden}
@@ -1503,7 +1447,6 @@ html:not(.js) .preloader { display: none; }
 @media(max-width:850px){.cv-record .cv-group{grid-template-columns:1fr;gap:1.7rem}.cv-record .cv-group-head{grid-column:1;grid-row:auto;position:static}.cv-record .cv-entry{grid-column:1}.about-lead{grid-template-columns:1fr}.about-portrait{max-width:440px}.about-lead-cols p{max-width:55ch}}
 @media(max-width:700px){.home-reveal.is-open .name-destination--primary{left:calc(50% + var(--nx)*.65);min-width:0;padding:.5rem}.home-reveal.is-open .name-destination--cv{top:26%}.home-reveal.is-open .name-destination--projects{top:70%}.home-reveal.is-open .name-destination--primary b{font-size:1.15rem}.is-open .name-destination:nth-child(5){top:70%}.is-open .name-destination:nth-child(6){top:26%}}
 @media(prefers-reduced-motion:reduce){.home-reveal .name-destination--primary{transition:none}.home-reveal.is-open .name-destination--primary small{animation:none}}
-body:has(.cv-record) .xc-h,body:has(.cv-record) .xc-v{display:none}
 .cv-page-title-row{display:flex;align-items:center;justify-content:space-between;gap:1.5rem;flex-wrap:wrap}
 .cv-top-download{gap:.8rem;white-space:nowrap;background:transparent;color:var(--ink);border:1px solid var(--line);box-shadow:none}
 .cv-top-download:hover{background:transparent;color:var(--accent-ink);border-color:var(--accent-ink);box-shadow:none}
@@ -1512,18 +1455,18 @@ body:has(.cv-record) .xc-h,body:has(.cv-record) .xc-v{display:none}
 
 /* Four skylines share a baseline and fade into the site background. */
 .home-reveal { position: relative; isolation: isolate; --home-paper: var(--bg); background: transparent; }
-.home-skyline { position: absolute; inset: auto 0 9%; z-index: -2; height: clamp(9rem, 35vh, 23rem); display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); pointer-events: none; mask-image: linear-gradient(#000 76%, transparent); }
-.home-skyline i { background: repeating-linear-gradient(90deg, transparent 0 10px, color-mix(in srgb, var(--ink) 10%, transparent) 10px 11px), repeating-linear-gradient(0deg, transparent 0 8px, color-mix(in srgb, var(--ink) 8%, transparent) 8px 9px), linear-gradient(to top, transparent, color-mix(in srgb, var(--accent-ink) 33%, transparent)); }
-/* Hong Kong: IFC and Bank of China Tower. */
-.home-skyline i:nth-child(1) { clip-path: polygon(0 100%,0 67%,10% 67%,10% 52%,20% 52%,20% 70%,29% 70%,29% 22%,34% 16%,43% 16%,48% 22%,48% 73%,58% 73%,58% 48%,65% 40%,65% 23%,66% 23%,66% 39%,76% 29%,77% 70%,85% 70%,85% 54%,92% 54%,92% 76%,100% 76%,100% 100%); }
-/* New York: Empire State Building and One World Trade Center. */
-.home-skyline i:nth-child(2) { clip-path: polygon(0 100%,0 76%,9% 76%,9% 56%,19% 56%,19% 69%,27% 69%,27% 43%,34% 43%,34% 69%,41% 69%,41% 39%,45% 39%,45% 29%,49% 29%,49% 22%,52% 22%,52% 9%,54% 9%,54% 22%,57% 22%,57% 29%,61% 29%,61% 39%,64% 39%,64% 72%,71% 72%,75% 36%,81% 26%,81% 10%,83% 10%,83% 26%,87% 36%,90% 68%,96% 68%,96% 76%,100% 76%,100% 100%); }
-/* Seoul: N Seoul Tower and Lotte World Tower. */
-.home-skyline i:nth-child(3) { clip-path: polygon(0 100%,0 76%,8% 76%,8% 64%,17% 64%,17% 73%,26% 73%,26% 53%,35% 53%,35% 76%,42% 76%,48% 68%,48% 45%,43% 45%,43% 38%,48% 34%,49% 20%,51% 20%,52% 34%,57% 38%,57% 45%,52% 45%,52% 68%,62% 75%,68% 75%,70% 44%,75% 22%,79% 16%,83% 22%,88% 44%,90% 75%,100% 75%,100% 100%); }
-/* Istanbul: domes, minarets and Galata Tower. */
-.home-skyline i:nth-child(4) { clip-path: polygon(0 100%,0 75%,7% 75%,7% 36%,9% 27%,11% 36%,11% 72%,17% 72%,21% 57%,27% 52%,33% 57%,36% 67%,39% 50%,43% 42%,49% 39%,50% 34%,52% 39%,58% 42%,62% 50%,65% 66%,72% 63%,72% 35%,74% 26%,76% 35%,76% 73%,83% 73%,83% 56%,80% 56%,88% 41%,96% 56%,93% 56%,93% 75%,100% 75%,100% 100%); }
+.home-skyline {
+  position: absolute;
+  inset: auto 0 2%;
+  height: clamp(13rem, 37vh, 28rem);
+  z-index: -2;
+  pointer-events: none;
+  background: url("/assets/four-city-outline.svg") center bottom / 100% auto no-repeat;
+  mask-image: linear-gradient(transparent, #000 19%, #000 86%, transparent);
+}
+[data-theme="light"] .home-skyline { opacity: .8; filter: brightness(.51) saturate(1.45); }
 .home-skyline-caption { position: absolute; inset: auto 1rem 1rem; margin: 0; text-align: center; color: var(--ink-2); font: clamp(.58rem, 1.4vw, .72rem)/1.5 var(--font-mono); }
-@media (max-width: 700px) { .home-skyline { height: clamp(8rem, 27vh, 13rem); } }
+@media (max-width: 700px) { .home-skyline { height: clamp(9rem, 24vh, 13rem); background-size: 100% auto; } }
 .home-reveal .name-trigger .name-full,
 .home-reveal .name-trigger .name-monogram,
 .home-reveal .name-description,
@@ -1542,7 +1485,6 @@ body:has(.cv-record) .xc-h,body:has(.cv-record) .xc-v{display:none}
   pointer-events: none;
   background: radial-gradient(ellipse at 54% 35%, rgb(42 153 193 / .09), transparent 75%);
 }
-.cursor-field { display: none; }
 
 .chatbot-projects { padding-block: 1.5rem 3rem; }
 .chatbot-project-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }

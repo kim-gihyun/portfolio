@@ -31,7 +31,7 @@ export function HomeHero() {
     onKeyDown={e => { if (e.key === "Escape") setOpen(false); }}
     onMouseLeave={() => setOpen(false)}
     onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false); }}>
-    <div className="home-skyline" aria-hidden="true"><i /><i /><i /><i /></div>
+    <div className="home-skyline" aria-hidden="true" />
     <p className="home-skyline-caption">Hong Kong · New York · Seoul · Istanbul</p>
     <div className="name-scene shell" onPointerMove={e => {
       const rect = e.currentTarget.getBoundingClientRect();
