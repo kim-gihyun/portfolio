@@ -2,90 +2,78 @@
 
 import { useEffect, useRef } from "react";
 
-const BACKGROUND = "html, body, main, section, .shell, .name-scene, .hero-grid, .page-head";
-const NATIVE_CURSOR = "iframe, input, textarea, select, [contenteditable]:not([contenteditable='false'])";
+const BARE = "body,html,main,section,.container,.landing,.inner,.block,.entry," +
+  ".roles,.about-grid,.about-body,.stats,.page-head,.shell,.name-scene";
+const GROW = "a,button,.btn,.gallery img,.project,.fact,.tags span,.dock-link,.role-card";
+const NATIVE = "iframe,input,textarea,select,[contenteditable]:not([contenteditable='false'])";
 
 export function Cursor() {
-  const rootRef = useRef<HTMLDivElement>(null);
-  const dotRef = useRef<HTMLSpanElement>(null);
-  const ringRef = useRef<HTMLSpanElement>(null);
+  const dotRef = useRef<HTMLDivElement>(null);
+  const ringRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const root = rootRef.current;
     const dot = dotRef.current;
     const ring = ringRef.current;
-    if (!root || !dot || !ring) return;
+    if (!dot || !ring) return;
 
+    const docEl = document.documentElement;
     const enabled = window.matchMedia("(pointer: fine) and (prefers-reduced-motion: no-preference)");
-    const documentRoot = document.documentElement;
-    let frame = 0;
-    let x = 0, y = 0, ringX = 0, ringY = 0;
-    let visible = false;
+    let mx = window.innerWidth / 2, my = window.innerHeight / 2;
+    let rx = mx, ry = my, shown = false, frame = 0;
 
-    const position = (element: HTMLElement, left: number, top: number) => {
-      element.style.transform = "translate(" + left + "px," + top + "px)";
-    };
-
-    const tick = () => {
-      ringX += (x - ringX) * .35;
-      ringY += (y - ringY) * .35;
-      if (Math.hypot(x - ringX, y - ringY) < .2) {
-        ringX = x;
-        ringY = y;
-        frame = 0;
-      } else {
-        frame = requestAnimationFrame(tick);
-      }
-      position(ring, ringX, ringY);
+    const loop = () => {
+      rx += (mx - rx) * 0.35;
+      ry += (my - ry) * 0.35;
+      const moving = Math.abs(mx - rx) + Math.abs(my - ry) > .02;
+      if (!moving) { rx = mx; ry = my; }
+      ring.style.transform = "translate(" + rx + "px," + ry + "px)";
+      frame = moving ? requestAnimationFrame(loop) : 0;
     };
 
     const hide = () => {
-      visible = false;
-      documentRoot.classList.remove("has-glass-cursor");
-      root.classList.remove("is-bare");
+      docEl.classList.remove("has-cursor", "cursor-ready", "cursor-bare");
+      ring.classList.remove("grow");
+      shown = false;
       cancelAnimationFrame(frame);
       frame = 0;
     };
 
     const move = (event: PointerEvent) => {
       const target = event.target;
-      if (!enabled.matches || event.pointerType !== "mouse" || !(target instanceof Element) || target.closest(NATIVE_CURSOR)) {
+      if (!enabled.matches || event.pointerType !== "mouse" || !(target instanceof Element) || target.closest(NATIVE)) {
         hide();
         return;
       }
 
-      x = event.clientX;
-      y = event.clientY;
-      position(dot, x, y);
-      if (!visible) {
-        visible = true;
-        ringX = x;
-        ringY = y;
-        position(ring, x, y);
-        documentRoot.classList.add("has-glass-cursor");
+      mx = event.clientX;
+      my = event.clientY;
+      dot.style.transform = "translate(" + mx + "px," + my + "px)";
+      if (!shown) {
+        docEl.classList.add("has-cursor", "cursor-ready");
+        shown = true;
       }
-
-      root.classList.toggle("is-bare", target.matches(BACKGROUND));
-      if (!frame) frame = requestAnimationFrame(tick);
+      docEl.classList.toggle("cursor-bare", target.matches(BARE));
+      ring.classList.toggle("grow", Boolean(target.closest(GROW)));
+      if (!frame) frame = requestAnimationFrame(loop);
     };
 
-    window.addEventListener("pointermove", move, { passive: true, capture: true });
-    documentRoot.addEventListener("pointerleave", hide);
+    document.addEventListener("pointermove", move, { passive: true, capture: true });
+    document.addEventListener("mouseleave", hide);
     window.addEventListener("blur", hide);
     enabled.addEventListener("change", hide);
     return () => {
       hide();
-      window.removeEventListener("pointermove", move, true);
-      documentRoot.removeEventListener("pointerleave", hide);
+      document.removeEventListener("pointermove", move, true);
+      document.removeEventListener("mouseleave", hide);
       window.removeEventListener("blur", hide);
       enabled.removeEventListener("change", hide);
     };
   }, []);
 
   return (
-    <div ref={rootRef} className="glass-cursor" aria-hidden="true">
-      <span ref={ringRef} className="glass-cursor-ring" />
-      <span ref={dotRef} className="glass-cursor-dot" />
-    </div>
+    <>
+      <div ref={dotRef} className="cursor-dot" aria-hidden="true" />
+      <div ref={ringRef} className="cursor-ring" aria-hidden="true" />
+    </>
   );
 }
