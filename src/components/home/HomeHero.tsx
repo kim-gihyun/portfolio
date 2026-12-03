@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { useEffect, useState, type CSSProperties } from "react";
-import { useSiteReady } from "@/lib/site-ready";
 
 const branches = [
   { label: "Shin Group", detail: "TENG & materials", href: "/portfolio/#shin-group", x: 0, y: -40, color: "#efa477", primary: false },
@@ -16,12 +15,6 @@ const branches = [
 export function HomeHero() {
   const [open, setOpen] = useState(false);
   const [ready, setReady] = useState(false);
-  const siteReady = useSiteReady();
-  useEffect(() => {
-    if (!siteReady) return;
-    const timer = window.setTimeout(() => setOpen(true), 1200);
-    return () => window.clearTimeout(timer);
-  }, [siteReady]);
   useEffect(() => {
     const delay = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 750;
     const timer = window.setTimeout(() => setReady(open), open ? delay : 0);
@@ -43,7 +36,7 @@ export function HomeHero() {
     }}>
       <div className="name-core">
         <h1><button className="name-trigger" aria-label="Gihyun Kim" aria-expanded={open} aria-controls="home-branches" onPointerEnter={e => { if (e.pointerType === "mouse") setOpen(true); }} onFocus={() => setOpen(true)} onClick={() => setOpen(true)}>
-          <span className="name-full" aria-hidden>Gihyun <em>Kim</em></span><span className="name-monogram" aria-hidden>GK</span>
+          <span className="name-full" aria-hidden>Gihyun Kim</span><span className="name-monogram" aria-hidden>GK</span>
         </button></h1>
         <p className="name-description" aria-hidden={open}>Mechanical engineering student at HKU.</p>
       </div>

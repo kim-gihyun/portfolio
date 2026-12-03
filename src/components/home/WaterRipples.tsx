@@ -20,28 +20,42 @@ export function WaterRipples() {
     let pixels: ImageData;
     let frame = 0;
     let lastDraw = 0;
+    let focusX = .24, focusY = .36;
+    let targetX = .24, targetY = .36;
     let lastPoint: { x: number; y: number } | undefined;
 
     function draw(now: number) {
       const time = reducedMotion.matches ? 0 : now / 1000;
       const dark = document.documentElement.dataset.theme === "dark";
       const data = pixels.data;
+      const drift = reducedMotion.matches ? 0 : Math.sin(time * .28) * .024;
+      const elapsed = Math.min(100, Math.max(0, now - lastDraw));
+      const ease = reducedMotion.matches ? 1 : 1 - Math.exp(-elapsed / 235);
+      focusX += (targetX - focusX) * ease;
+      focusY += (targetY - focusY) * ease;
+      const centerX = focusX + drift;
+      const centerY = focusY - drift * .6;
 
-      for (let y = 1; y < rows - 1; y++) {
+      for (let y = 0; y < rows; y++) {
         const phase = y * .19 - time * .9;
-        for (let x = 1; x < columns - 1; x++) {
+        for (let x = 0; x < columns; x++) {
           const i = y * columns + x;
-          const slope = surface[i - 1] - surface[i + 1]
-            + .65 * (surface[i - columns] - surface[i + columns]);
+          const horizontal = surface[x ? i - 1 : i] - surface[x + 1 < columns ? i + 1 : i];
+          const vertical = surface[y ? i - columns : i] - surface[y + 1 < rows ? i + columns : i];
+          const slope = horizontal + .65 * vertical;
           const offset = slope * .85 + surface[i] * .25;
           const swell = Math.sin(x * .14 + phase + offset)
             + .7 * Math.sin(x * .23 - phase * .72 - time * .35 - offset);
-          const light = Math.max(-1, Math.min(1, swell * .32 + slope * .86));
+          const u = (x / (columns - 1) - centerX + horizontal * .043 + swell * .009) / 1.1;
+          const v = (y / (rows - 1) - centerY + vertical * .043) / .9;
+          const falloff = Math.max(0, 1 - u * u - v * v);
+          const blue = falloff * falloff;
+          const light = Math.max(-1, Math.min(1, swell * .16 + slope * .72));
           const p = i * 4;
-          data[p] = light > 0 && dark ? 135 : 15;
-          data[p + 1] = light > 0 && dark ? 215 : 102;
-          data[p + 2] = light > 0 && dark ? 244 : 150;
-          data[p + 3] = Math.abs(light) * (dark ? 55 : 42);
+          data[p] = dark ? 5 + 14 * blue + 9 * light : 225 - 31 * blue + 10 * light;
+          data[p + 1] = dark ? 15 + 57 * blue + 16 * light : 238 - 20 * blue + 12 * light;
+          data[p + 2] = dark ? 36 + 85 * blue + 21 * light : 251 - 3 * blue + 11 * light;
+          data[p + 3] = 255;
         }
       }
 
@@ -75,7 +89,10 @@ export function WaterRipples() {
       frame = 0;
       lastPoint = undefined;
       if (document.hidden) return;
-      if (reducedMotion.matches) draw(0);
+      if (reducedMotion.matches) {
+        resetPointer();
+        draw(0);
+      }
       else frame = requestAnimationFrame(tick);
     }
 
@@ -107,8 +124,10 @@ export function WaterRipples() {
 
     function move(event: PointerEvent) {
       if (reducedMotion.matches || event.pointerType === "touch") return;
-      const x = event.clientX * columns / window.innerWidth;
-      const y = event.clientY * rows / window.innerHeight;
+      targetX = event.clientX / window.innerWidth;
+      targetY = event.clientY / window.innerHeight;
+      const x = targetX * (columns - 1);
+      const y = targetY * (rows - 1);
       const from = lastPoint ?? { x, y };
       const distance = Math.hypot(x - from.x, y - from.y);
       if (lastPoint && distance < 1.5) return;
@@ -123,6 +142,8 @@ export function WaterRipples() {
 
     function resetPointer() {
       lastPoint = undefined;
+      targetX = .24;
+      targetY = .36;
     }
 
     const resizeObserver = new ResizeObserver(resize);
