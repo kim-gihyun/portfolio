@@ -33,8 +33,8 @@ export function WaterRipples() {
       const ease = reducedMotion.matches ? 1 : 1 - Math.exp(-elapsed / 235);
       focusX += (targetX - focusX) * ease;
       focusY += (targetY - focusY) * ease;
-      const centerX = focusX + drift;
-      const centerY = focusY - drift * .6;
+      const shiftX = (focusX - .24) * .22 + drift;
+      const shiftY = (focusY - .36) * .26 - drift * .6;
 
       for (let y = 0; y < rows; y++) {
         const phase = y * .19 - time * .9;
@@ -46,15 +46,21 @@ export function WaterRipples() {
           const offset = slope * .85 + surface[i] * .25;
           const swell = Math.sin(x * .14 + phase + offset)
             + .7 * Math.sin(x * .23 - phase * .72 - time * .35 - offset);
-          const u = (x / (columns - 1) - centerX + horizontal * .043 + swell * .009) / 1.1;
-          const v = (y / (rows - 1) - centerY + vertical * .043) / .9;
-          const falloff = Math.max(0, 1 - u * u - v * v);
-          const blue = falloff * falloff;
-          const light = Math.max(-1, Math.min(1, swell * .16 + slope * .72));
+          const u = x / (columns - 1) - shiftX + horizontal * .037;
+          const v = y / (rows - 1) - shiftY + vertical * .055;
+          // Warp the band axis so the blue ribbons curve and overlap.
+          const flow = v - .45 * u + .12 * Math.sin(u * 5.8 + v * 1.8 - time * .18)
+            + .05 * Math.sin(u * 9 - v * 4 + time * .12);
+          const broad = .5 + .5 * Math.cos(flow * 15 + u * 2);
+          const ribbon = broad * broad;
+          const seam = .5 + .5 * Math.sin(flow * 24 - u * 3.2 + .55);
+          const glint = seam * seam * seam * ribbon;
+          const shade = .62 + .38 * Math.min(1, Math.abs(v - .36) * 2);
+          const light = Math.max(-1, Math.min(1, swell * .055 + slope * .58));
           const p = i * 4;
-          data[p] = dark ? 5 + 14 * blue + 9 * light : 225 - 31 * blue + 10 * light;
-          data[p + 1] = dark ? 15 + 57 * blue + 16 * light : 238 - 20 * blue + 12 * light;
-          data[p + 2] = dark ? 36 + 85 * blue + 21 * light : 251 - 3 * blue + 11 * light;
+          data[p] = dark ? 5 + shade * (14 * ribbon + 17 * glint) + 10 * light : 226 - 30 * ribbon + 13 * glint + 10 * light;
+          data[p + 1] = dark ? 15 + shade * (53 * ribbon + 32 * glint) + 16 * light : 239 - 18 * ribbon + 11 * glint + 12 * light;
+          data[p + 2] = dark ? 36 + shade * (88 * ribbon + 24 * glint) + 23 * light : 251 - 2 * ribbon + 3 * glint + 5 * light;
           data[p + 3] = 255;
         }
       }

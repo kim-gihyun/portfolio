@@ -1463,18 +1463,6 @@ html:not(.js) .preloader { display: none; }
 
 /* Four skylines share a baseline and fade into the site background. */
 .home-reveal { position: relative; isolation: isolate; --home-paper: var(--bg); background: transparent; }
-.home-skyline {
-  position: absolute;
-  inset: auto 0 2%;
-  height: clamp(13rem, 37vh, 28rem);
-  z-index: -2;
-  pointer-events: none;
-  background: url("/assets/four-city-outline.svg") center bottom / 100% auto no-repeat;
-  mask-image: linear-gradient(transparent, #000 19%, #000 86%, transparent);
-}
-[data-theme="light"] .home-skyline { opacity: .8; filter: brightness(.51) saturate(1.45); }
-.home-skyline-caption { position: absolute; inset: auto 1rem 1rem; margin: 0; text-align: center; color: var(--ink-2); font: clamp(.58rem, 1.4vw, .72rem)/1.5 var(--font-mono); }
-@media (max-width: 700px) { .home-skyline { height: clamp(9rem, 24vh, 13rem); background-size: 100% auto; } }
 .home-reveal .name-trigger .name-full,
 .home-reveal .name-trigger .name-monogram,
 .home-reveal .name-description,
