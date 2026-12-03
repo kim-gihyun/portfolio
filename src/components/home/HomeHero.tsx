@@ -32,9 +32,9 @@ export function HomeHero() {
     onKeyDown={e => { if (e.key === "Escape") setOpen(false); }}
     onMouseLeave={() => setOpen(false)}
     onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false); }}>
-    <div className="home-terrain" aria-hidden="true" />
+    <div className="home-skyline" aria-hidden="true"><i /><i /><i /><i /></div>
     <WaterRipples />
-    <a className="terrain-credit" href="https://registry.opendata.aws/terrain-tiles/" aria-label="Mont Blanc terrain source: Mapzen Terrain Tiles">45.83° N &nbsp; 6.87° E <span>· Mapzen Terrain Tiles</span></a>
+    <p className="home-skyline-caption">Hong Kong · New York · Seoul · Istanbul</p>
     <div className="name-scene shell" onPointerMove={e => {
       const rect = e.currentTarget.getBoundingClientRect();
       if (e.pointerType === "mouse") {

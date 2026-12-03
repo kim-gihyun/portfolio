@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { ChatbotPreview } from "@/components/portfolio/ChatbotPreview";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { chatbotProjects } from "@/lib/data/chatbot-projects";
 import { pageOg } from "@/lib/og";
@@ -30,6 +31,7 @@ export default async function ChatbotProjectPage({ params }: Props) {
       <section className="shell chatbot-project-detail">
         <p className="readout">{project.kind} · {project.status}</p>
         <p>{project.detail}</p>
+        <ChatbotPreview name={project.title} question={project.sampleQuestion} answer={project.sampleAnswer} />
         <a href="/portfolio/?section=chatbots">← Back to chatbot projects</a>
       </section>
     </div>

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
+import { ShcWidget } from "@/components/helpdesk/ShcWidget";
 import { PortfolioExplorer } from "./PortfolioExplorer";
 import { chatbotProjects } from "@/lib/data/chatbot-projects";
 import { projects, projectGroup } from "@/lib/data/projects";
@@ -40,7 +41,6 @@ function ChatbotProjects() {
     <section aria-labelledby="chatbot-project-heading" className="chatbot-projects">
       <header className="research-section-intro">
         <h2 id="chatbot-project-heading">Chatbots</h2>
-        <p>Two assistants in development for Shun Hing College.</p>
       </header>
       <div className="chatbot-project-grid">
         {chatbotProjects.map(project => (
@@ -48,9 +48,14 @@ function ChatbotProjects() {
             <span className="readout">{project.status}</span>
             <h3>{project.title}</h3>
             <p>{project.summary}</p>
-            <span className="chatbot-project-arrow">Project details ↗</span>
+            <span className="chatbot-project-arrow">Open chat preview</span>
           </Link>
         ))}
+        <article className="chatbot-project-card">
+          <h3>Ask SHC</h3>
+          <p>Ask about Shun Hing College and JCSV III.</p>
+          <ShcWidget />
+        </article>
       </div>
     </section>
   );

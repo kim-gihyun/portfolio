@@ -148,3 +148,9 @@
 /* Keep the helpdesk in its own sans-serif typography, independent of portfolio headings. */
 .root.root, .root.root * { font-family: var(--font-sans-geist), Arial, sans-serif; }
 .standalone{display:block;flex:none;padding:4px 16px 9px;color:var(--shc-teal);font-size:12px;text-decoration:underline;text-underline-offset:2px}.standalone:focus-visible{outline:2px solid var(--shc-teal);outline-offset:-2px}
+
+/* Keep the launcher in the project card and the panel above the page. */
+.root { position: static; }
+.root .launcher { margin: 0; height: 42px; min-width: 0; padding: 0 14px; }
+.root .panel { z-index: 10001; }
+.root .backdrop { z-index: 10000; }

@@ -1510,35 +1510,21 @@ body:has(.cv-record) .xc-h,body:has(.cv-record) .xc-v{display:none}
 .cv-top-download .readout{font-size:.65rem;opacity:.7}
 @media(max-width:600px){.cv-page-title-row{align-items:start}.cv-top-download{padding:.75rem 1rem;font-size:.75rem}}
 
-/* Mont Blanc relief is a painted layer, not an interactive surface. */
-.home-reveal {
-  position: relative;
-  isolation: isolate;
-  --home-paper: #edf1ef;
-  --home-grid: rgb(42 77 92 / 6%);
-  background-color: var(--home-paper);
-  background-image: linear-gradient(var(--home-grid) 1px, transparent 1px),
-                    linear-gradient(90deg, var(--home-grid) 1px, transparent 1px);
-  background-size: 48px 48px;
-}
-[data-theme="dark"] .home-reveal {
-  --home-paper: #14252e;
-  --home-grid: rgb(121 164 181 / 8%);
-}
-.home-terrain, .home-water-ripples {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-}
-.home-terrain {
-  z-index: -2;
-  background: url("/assets/mont-blanc.svg") center 47% / clamp(960px, 98vw, 1680px) auto no-repeat;
-  opacity: .49;
-  mask-image: linear-gradient(to bottom, transparent, #000 11%, #000 86%, transparent);
-}
-[data-theme="dark"] .home-terrain { opacity: .42; filter: invert(1) hue-rotate(170deg) brightness(1.3); }
+/* Four skylines share a baseline and fade into the site background. */
+.home-reveal { position: relative; isolation: isolate; --home-paper: var(--bg); background: transparent; }
+.home-water-ripples { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.home-skyline { position: absolute; inset: auto 0 9%; z-index: -2; height: clamp(9rem, 35vh, 23rem); display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); pointer-events: none; mask-image: linear-gradient(#000 76%, transparent); }
+.home-skyline i { background: repeating-linear-gradient(90deg, transparent 0 10px, color-mix(in srgb, var(--ink) 10%, transparent) 10px 11px), repeating-linear-gradient(0deg, transparent 0 8px, color-mix(in srgb, var(--ink) 8%, transparent) 8px 9px), linear-gradient(to top, transparent, color-mix(in srgb, var(--accent-ink) 33%, transparent)); }
+/* Hong Kong: IFC and Bank of China Tower. */
+.home-skyline i:nth-child(1) { clip-path: polygon(0 100%,0 67%,10% 67%,10% 52%,20% 52%,20% 70%,29% 70%,29% 22%,34% 16%,43% 16%,48% 22%,48% 73%,58% 73%,58% 48%,65% 40%,65% 23%,66% 23%,66% 39%,76% 29%,77% 70%,85% 70%,85% 54%,92% 54%,92% 76%,100% 76%,100% 100%); }
+/* New York: Empire State Building and One World Trade Center. */
+.home-skyline i:nth-child(2) { clip-path: polygon(0 100%,0 76%,9% 76%,9% 56%,19% 56%,19% 69%,27% 69%,27% 43%,34% 43%,34% 69%,41% 69%,41% 39%,45% 39%,45% 29%,49% 29%,49% 22%,52% 22%,52% 9%,54% 9%,54% 22%,57% 22%,57% 29%,61% 29%,61% 39%,64% 39%,64% 72%,71% 72%,75% 36%,81% 26%,81% 10%,83% 10%,83% 26%,87% 36%,90% 68%,96% 68%,96% 76%,100% 76%,100% 100%); }
+/* Seoul: N Seoul Tower and Lotte World Tower. */
+.home-skyline i:nth-child(3) { clip-path: polygon(0 100%,0 76%,8% 76%,8% 64%,17% 64%,17% 73%,26% 73%,26% 53%,35% 53%,35% 76%,42% 76%,48% 68%,48% 45%,43% 45%,43% 38%,48% 34%,49% 20%,51% 20%,52% 34%,57% 38%,57% 45%,52% 45%,52% 68%,62% 75%,68% 75%,70% 44%,75% 22%,79% 16%,83% 22%,88% 44%,90% 75%,100% 75%,100% 100%); }
+/* Istanbul: domes, minarets and Galata Tower. */
+.home-skyline i:nth-child(4) { clip-path: polygon(0 100%,0 75%,7% 75%,7% 36%,9% 27%,11% 36%,11% 72%,17% 72%,21% 57%,27% 52%,33% 57%,36% 67%,39% 50%,43% 42%,49% 39%,50% 34%,52% 39%,58% 42%,62% 50%,65% 66%,72% 63%,72% 35%,74% 26%,76% 35%,76% 73%,83% 73%,83% 56%,80% 56%,88% 41%,96% 56%,93% 56%,93% 75%,100% 75%,100% 100%); }
+.home-skyline-caption { position: absolute; inset: auto 1rem 1rem; margin: 0; text-align: center; color: var(--ink-2); font: clamp(.58rem, 1.4vw, .72rem)/1.5 var(--font-mono); }
+@media (max-width: 700px) { .home-skyline { height: clamp(8rem, 27vh, 13rem); } }
 .home-water-ripples { z-index: -1; }
 .home-reveal .name-trigger .name-full,
 .home-reveal .name-trigger .name-monogram,
@@ -1548,22 +1534,7 @@ body:has(.cv-record) .xc-h,body:has(.cv-record) .xc-v{display:none}
 }
 .home-reveal .name-trigger .name-monogram { filter: none; }
 .home-reveal .name-destination--primary { background-color: var(--home-paper); }
-.terrain-credit {
-  position: absolute;
-  left: clamp(1rem, 4vw, 4rem);
-  bottom: 1rem;
-  z-index: 4;
-  padding: .25rem .5rem;
-  background: var(--home-paper);
-  color: var(--ink-2);
-  font: .66rem/1.5 var(--font-mono);
-}
-.terrain-credit:hover { text-decoration: underline; }
 body:has(.home-reveal) .cursor-field { display: none; }
-@media (max-width: 700px) {
-  .home-terrain { background-position: 47% 48%; background-size: 880px auto; }
-  .terrain-credit { left: .75rem; bottom: .65rem; font-size: .57rem; }
-}
 @media (prefers-reduced-motion: reduce), (any-pointer: coarse) and (not (any-pointer: fine)) {
   .home-water-ripples { display: none; }
 }
@@ -1586,3 +1557,12 @@ body:has(.home-reveal) .cursor-field { display: none; }
 .chatbot-project-detail { display: grid; gap: 1rem; padding-block: 1rem 4rem; }
 .chatbot-project-detail a { justify-self: start; text-decoration: underline; text-underline-offset: .2em; }
 @media (max-width: 630px) { .chatbot-project-grid { grid-template-columns: 1fr; } }
+
+.chatbot-preview { max-width: 42rem; margin: 1.5rem 0; border: 1px solid color-mix(in srgb, currentColor 28%, transparent); border-radius: 1rem; overflow: hidden; }
+.chatbot-preview header { padding: 1rem 1.25rem; background: color-mix(in srgb, currentColor 7%, transparent); }
+.chatbot-preview header h2, .chatbot-preview header p { margin: 0; }
+.chatbot-preview-messages { min-height: 9rem; display: grid; gap: .75rem; padding: 1rem 1.25rem; }
+.chatbot-preview-messages p { width: fit-content; max-width: 90%; margin: 0; padding: .65rem 1rem; border-radius: .85rem; background: color-mix(in srgb, currentColor 9%, transparent); }
+.chatbot-preview-messages strong { display: block; font-size: .8em; }
+.chatbot-preview-question { justify-self: end; }
+.chatbot-preview button { margin: 0 1.25rem 1rem; padding: .55rem .85rem; border: 1px solid currentColor; border-radius: .75rem; text-align: left; }
