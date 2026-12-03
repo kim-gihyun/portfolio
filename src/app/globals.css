@@ -1563,11 +1563,14 @@ body:has(.cv-record) .xc-h,body:has(.cv-record) .xc-v{display:none}
 .chatbot-project-detail a { justify-self: start; text-decoration: underline; text-underline-offset: .2em; }
 @media (max-width: 630px) { .chatbot-project-grid { grid-template-columns: 1fr; } }
 
-.chatbot-preview { max-width: 42rem; margin: 1.5rem 0; border: 1px solid color-mix(in srgb, currentColor 28%, transparent); border-radius: 1rem; overflow: hidden; }
-.chatbot-preview header { padding: 1rem 1.25rem; background: color-mix(in srgb, currentColor 7%, transparent); }
-.chatbot-preview header h2, .chatbot-preview header p { margin: 0; }
-.chatbot-preview-messages { min-height: 9rem; display: grid; gap: .75rem; padding: 1rem 1.25rem; }
-.chatbot-preview-messages p { width: fit-content; max-width: 90%; margin: 0; padding: .65rem 1rem; border-radius: .85rem; background: color-mix(in srgb, currentColor 9%, transparent); }
-.chatbot-preview-messages strong { display: block; font-size: .8em; }
-.chatbot-preview-question { justify-self: end; }
-.chatbot-preview button { margin: 0 1.25rem 1rem; padding: .55rem .85rem; border: 1px solid currentColor; border-radius: .75rem; text-align: left; }
+.chatbot-app { margin-block: 1.5rem; }
+.chatbot-app iframe {
+  display: block;
+  width: 100%;
+  height: clamp(34rem, 82svh, 62rem);
+  margin-top: .8rem;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background: var(--bg-2);
+}
+.chatbot-app a { text-decoration: underline; text-underline-offset: .2em; }

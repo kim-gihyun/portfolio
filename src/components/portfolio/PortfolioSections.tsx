@@ -45,7 +45,7 @@ function ChatbotProjects() {
       <div className="chatbot-project-grid">
         {chatbotProjects.map(project => (
           <Link key={project.slug} href={`/portfolio/${project.slug}/`} className="chatbot-project-card">
-            <span className="readout">{project.status}</span>
+            <span className="readout">{project.appUrl ? "Open app" : "Project details"}</span>
             <h3>{project.title}</h3>
             <p>{project.summary}</p>
             <span className="chatbot-project-arrow">Open chat preview</span>
