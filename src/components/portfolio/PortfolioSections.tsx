@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { PortfolioExplorer } from "./PortfolioExplorer";
+import { chatbotProjects } from "@/lib/data/chatbot-projects";
 import { projects, projectGroup } from "@/lib/data/projects";
 
 const sections = [
@@ -12,6 +13,7 @@ const sections = [
   { id: "shin-group", label: "Shin Group Research" },
   { id: "robocon", label: "Robocon" },
   { id: "other", label: "Other builds" },
+  { id: "chatbots", label: "Chatbots" },
 ];
 
 function LaidlawResearch() {
@@ -33,12 +35,34 @@ function LaidlawResearch() {
   </article>;
 }
 
+function ChatbotProjects() {
+  return (
+    <section aria-labelledby="chatbot-project-heading" className="chatbot-projects">
+      <header className="research-section-intro">
+        <h2 id="chatbot-project-heading">Chatbots</h2>
+        <p>Two assistants in development for Shun Hing College.</p>
+      </header>
+      <div className="chatbot-project-grid">
+        {chatbotProjects.map(project => (
+          <Link key={project.slug} href={`/portfolio/${project.slug}/`} className="chatbot-project-card">
+            <span className="readout">{project.status}</span>
+            <h3>{project.title}</h3>
+            <p>{project.summary}</p>
+            <span className="chatbot-project-arrow">Project details ↗</span>
+          </Link>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 export function PortfolioSections() {
   const [section, setSection] = useState("all");
   useEffect(() => {
     const sync = () => {
       let hash = "";
       try { hash = decodeURIComponent(window.location.hash.slice(1)); } catch { setSection("all"); return; }
+      if (!hash && new URLSearchParams(window.location.search).get("section") === "chatbots") hash = "chatbots";
       if (sections.some(s => s.id === hash)) setSection(hash);
       else { const project = projects.find(p => p.id === hash); setSection(project ? projectGroup(project) : "all"); }
     };
@@ -51,7 +75,8 @@ export function PortfolioSections() {
     <div id={section} className="portfolio-section" key={section}>
       {(section === "all" || section === "laidlaw") && <LaidlawResearch/>}
       {section === "shin-group" && <div className="research-section-intro"><h2>Shin Group Research</h2><p>Wearable sensing, printed conductive materials and the rigs built to characterise them.</p><Link href="/blog">Read research updates ↗</Link></div>}
-      {section !== "laidlaw" && <PortfolioExplorer group={section}/>}
+      {section !== "laidlaw" && section !== "chatbots" && <PortfolioExplorer group={section}/>}
+      {(section === "all" || section === "chatbots") && <ChatbotProjects/>}
     </div>
   </div>;
 }

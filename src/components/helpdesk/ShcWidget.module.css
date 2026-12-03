@@ -147,3 +147,4 @@
 
 /* Keep the helpdesk in its own sans-serif typography, independent of portfolio headings. */
 .root.root, .root.root * { font-family: var(--font-sans-geist), Arial, sans-serif; }
+.standalone{display:block;flex:none;padding:4px 16px 9px;color:var(--shc-teal);font-size:12px;text-decoration:underline;text-underline-offset:2px}.standalone:focus-visible{outline:2px solid var(--shc-teal);outline-offset:-2px}
