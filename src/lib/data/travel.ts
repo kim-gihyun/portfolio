@@ -61,6 +61,16 @@ export const places: Place[] = [
     days: 14,
   },
   {
+    name: "New York City",
+    kind: "visited",
+    lat: 40.7128,
+    lon: -74.006,
+    years: "November 2026",
+    stat: "5 days",
+    quip: "In New York for the Laidlaw Scholars conference.",
+    days: 5,
+  },
+  {
     name: "Osaka",
     kind: "visited",
     lat: 34.6937,

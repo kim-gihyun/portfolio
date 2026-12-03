@@ -26,7 +26,7 @@ export const cvGroups: CVGroup[] = [
         location: "Hong Kong",
         logo: "/assets/hku-eng.png",
         highlight: true,
-        notes: ["CGPA 3.68 / 4.3 — First Class Honours.", "Mechanical Engineering major; integrated master's in AI Engineering."],
+        notes: ["CGPA 3.68 / 4.3.", "Mechanical Engineering major; integrated master's in AI Engineering."],
       },
       {
         when: "2022 — 2025",

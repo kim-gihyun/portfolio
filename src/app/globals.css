@@ -511,8 +511,7 @@ html.circle-cursor-active * { cursor: none; }
 /* ============================================================================
    HOME — single-screen hero (CAD + text)
    ========================================================================== */
-@media (min-width: 901px) { html.home-locked, html.home-locked body { overflow: hidden; } }
-html.home-locked .footer { display: none; }
+body:has(#main > .home-reveal) > .footer { display: none; }
 
 .home { min-height: 100svh; display: flex; align-items: center; overflow: hidden; }
 .home-grid {
@@ -1062,45 +1061,11 @@ html.home-locked .footer { display: none; }
   position: relative; border: 1px solid var(--line); border-radius: 8px; overflow: hidden;
   background: radial-gradient(120% 90% at 50% 25%, var(--surface), var(--bg-2));
   padding: 1rem 1.1rem 0.7rem; align-self: start;
-  perspective: 1000px; /* the sheet rests at a slight drafting-table tilt */
 }
-.map-scene { transform-style: preserve-3d; transform: rotateX(3deg); will-change: transform; }
-.map-frame { position: relative; aspect-ratio: 900 / 380; }
-.map-head { display: flex; justify-content: space-between; gap: 1rem; margin-bottom: 0.5rem; transform: translateZ(24px); }
-.journey-svg { display: block; position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.journey-svg--back { transform: translateZ(-20px); }
-.map-land { fill: color-mix(in oklch, var(--ink) 13%, transparent); }
-.map-grat line { stroke: var(--line); stroke-width: 0.5; }
-.map-route { stroke: var(--accent); stroke-width: 1.4; stroke-dasharray: 4 4; opacity: 0.9; stroke-linecap: round; }
-.map-craft path { fill: var(--accent); }
-.map-craft .craft-trail { stroke: var(--accent); stroke-width: 1; fill: none; opacity: 0.5; }
-@media (prefers-reduced-motion: reduce) { .map-craft { display: none; } }
-.map-city { cursor: pointer; outline: none; }
-.map-hit { fill: transparent; }
-/* pins pop toward the viewer on hover/select */
-.map-cross, .map-ring, .map-dot, .map-now-ring {
-  transform-box: fill-box; transform-origin: center;
-  transition: transform 0.25s var(--ease-out-quart);
-}
-.map-city:hover .map-ring, .map-city.is-active .map-ring { transform: scale(1.35); }
-.map-city:hover .map-dot, .map-city.is-active .map-dot { transform: scale(1.25); }
-.map-city:hover .map-cross, .map-city.is-active .map-cross { transform: scale(1.4); }
-.map-cross { stroke: var(--muted); stroke-width: 1.4; transition: stroke 0.25s, transform 0.25s var(--ease-out-quart); }
-.map-ring { fill: none; stroke: var(--accent); stroke-width: 1.4; }
-.map-dot { fill: var(--accent); transition: r 0.25s, transform 0.25s var(--ease-out-quart); }
-.map-now-ring {
-  fill: none; stroke: var(--accent); stroke-width: 1.2;
-  transform-box: fill-box; transform-origin: center; animation: nowPulse 2.4s ease-in-out infinite;
-}
-@keyframes nowPulse { 0%,100% { transform: scale(0.82); opacity: 0.25; } 50% { transform: scale(1.18); opacity: 0.7; } }
-@media (prefers-reduced-motion: reduce) { .map-now-ring { animation: none; opacity: 0.5; } }
-.map-label { fill: var(--ink); font-family: var(--font-mono); font-size: 8px; font-weight: 600; letter-spacing: 0.06em; transition: fill 0.25s; }
-.map-sub { fill: var(--muted); font-family: var(--font-mono); font-size: 6.5px; letter-spacing: 0.08em; }
-.map-city--visited .map-label { fill: var(--muted); }
-.map-city:hover .map-cross, .map-city.is-active .map-cross { stroke: var(--accent); stroke-width: 2.2; }
-.map-city:hover .map-label, .map-city.is-active .map-label, .map-city:focus-visible .map-label { fill: var(--accent-ink); }
-.map-city.is-active .map-dot { r: 4.2; }
-.map-city:focus-visible .map-hit { stroke: var(--accent); stroke-width: 1.5; }
+.map-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: .5rem; }
+.flight-globe { display: block; width: 100%; height: clamp(16rem, 46vw, 30rem); }
+.map-tracking { padding: .4rem .65rem; border: 1px solid var(--line); border-radius: 4px; color: var(--accent-ink); font: inherit; white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) { .map-tracking { display: none; } }
 .map-legend { display: flex; flex-wrap: wrap; gap: 1rem; margin-top: 0.5rem; padding-inline: 0.2rem; transform: translateZ(24px); }
 .lg-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 0.3rem; }
 .lg-now { background: var(--accent); box-shadow: 0 0 0 3px color-mix(in oklch, var(--accent) 25%, transparent); }
@@ -1307,7 +1272,7 @@ html:not(.js) .preloader { display: none; }
 
 /* A quiet name, with a field of links waiting behind it. */
 .home-reveal{min-height:100svh;display:flex;align-items:center;padding-block:5rem;overflow:hidden}
-.name-scene{position:relative;width:100%;height:min(78svh,720px);min-height:540px;max-width:1200px}
+.name-scene{position:relative;width:100%;height:clamp(28rem,calc(100svh - 10rem),720px);max-width:1200px}
 .name-particles,.name-branches,.name-destinations{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .name-core{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);text-align:center;z-index:2;width:max-content;max-width:100%}
 .name-core h1{font-weight:400;font-size:clamp(3.2rem,7.5vw,6rem);line-height:1.1;letter-spacing:-.035em;white-space:nowrap}
