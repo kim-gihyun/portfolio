@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { useEffect, useState, type CSSProperties } from "react";
-import { WaterRipples } from "./WaterRipples";
 import { useSiteReady } from "@/lib/site-ready";
 
 const branches = [
@@ -33,7 +32,6 @@ export function HomeHero() {
     onMouseLeave={() => setOpen(false)}
     onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false); }}>
     <div className="home-skyline" aria-hidden="true"><i /><i /><i /><i /></div>
-    <WaterRipples />
     <p className="home-skyline-caption">Hong Kong · New York · Seoul · Istanbul</p>
     <div className="name-scene shell" onPointerMove={e => {
       const rect = e.currentTarget.getBoundingClientRect();

@@ -1512,7 +1512,6 @@ body:has(.cv-record) .xc-h,body:has(.cv-record) .xc-v{display:none}
 
 /* Four skylines share a baseline and fade into the site background. */
 .home-reveal { position: relative; isolation: isolate; --home-paper: var(--bg); background: transparent; }
-.home-water-ripples { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .home-skyline { position: absolute; inset: auto 0 9%; z-index: -2; height: clamp(9rem, 35vh, 23rem); display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); pointer-events: none; mask-image: linear-gradient(#000 76%, transparent); }
 .home-skyline i { background: repeating-linear-gradient(90deg, transparent 0 10px, color-mix(in srgb, var(--ink) 10%, transparent) 10px 11px), repeating-linear-gradient(0deg, transparent 0 8px, color-mix(in srgb, var(--ink) 8%, transparent) 8px 9px), linear-gradient(to top, transparent, color-mix(in srgb, var(--accent-ink) 33%, transparent)); }
 /* Hong Kong: IFC and Bank of China Tower. */
@@ -1525,7 +1524,6 @@ body:has(.cv-record) .xc-h,body:has(.cv-record) .xc-v{display:none}
 .home-skyline i:nth-child(4) { clip-path: polygon(0 100%,0 75%,7% 75%,7% 36%,9% 27%,11% 36%,11% 72%,17% 72%,21% 57%,27% 52%,33% 57%,36% 67%,39% 50%,43% 42%,49% 39%,50% 34%,52% 39%,58% 42%,62% 50%,65% 66%,72% 63%,72% 35%,74% 26%,76% 35%,76% 73%,83% 73%,83% 56%,80% 56%,88% 41%,96% 56%,93% 56%,93% 75%,100% 75%,100% 100%); }
 .home-skyline-caption { position: absolute; inset: auto 1rem 1rem; margin: 0; text-align: center; color: var(--ink-2); font: clamp(.58rem, 1.4vw, .72rem)/1.5 var(--font-mono); }
 @media (max-width: 700px) { .home-skyline { height: clamp(8rem, 27vh, 13rem); } }
-.home-water-ripples { z-index: -1; }
 .home-reveal .name-trigger .name-full,
 .home-reveal .name-trigger .name-monogram,
 .home-reveal .name-description,
@@ -1534,10 +1532,17 @@ body:has(.cv-record) .xc-h,body:has(.cv-record) .xc-v{display:none}
 }
 .home-reveal .name-trigger .name-monogram { filter: none; }
 .home-reveal .name-destination--primary { background-color: var(--home-paper); }
-body:has(.home-reveal) .cursor-field { display: none; }
-@media (prefers-reduced-motion: reduce), (any-pointer: coarse) and (not (any-pointer: fine)) {
-  .home-water-ripples { display: none; }
+.water-surface {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 54% 35%, rgb(42 153 193 / .09), transparent 75%);
 }
+.cursor-field { display: none; }
 
 .chatbot-projects { padding-block: 1.5rem 3rem; }
 .chatbot-project-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }

@@ -7,6 +7,7 @@ import { Nav } from "@/components/chrome/Nav";
 import { Footer } from "@/components/chrome/Footer";
 import { Preloader } from "@/components/chrome/Preloader";
 import { Cursor } from "@/components/chrome/Cursor";
+import { WaterRipples } from "@/components/home/WaterRipples";
 import { GkBackdrop } from "@/components/chrome/GkBackdrop";
 import { Analytics } from "@/components/chrome/Analytics";
 
@@ -60,6 +61,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       <body suppressHydrationWarning>
         <Preloader />
         <Cursor />
+        <WaterRipples />
         <GkBackdrop />
         <SmoothScroll>
           <Nav />
