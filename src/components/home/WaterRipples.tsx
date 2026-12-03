@@ -20,21 +20,12 @@ export function WaterRipples() {
     let pixels: ImageData;
     let frame = 0;
     let lastDraw = 0;
-    let focusX = .24, focusY = .36;
-    let targetX = .24, targetY = .36;
     let lastPoint: { x: number; y: number } | undefined;
 
     function draw(now: number) {
       const time = reducedMotion.matches ? 0 : now / 1000;
       const dark = document.documentElement.dataset.theme === "dark";
       const data = pixels.data;
-      const drift = reducedMotion.matches ? 0 : Math.sin(time * .28) * .024;
-      const elapsed = Math.min(100, Math.max(0, now - lastDraw));
-      const ease = reducedMotion.matches ? 1 : 1 - Math.exp(-elapsed / 235);
-      focusX += (targetX - focusX) * ease;
-      focusY += (targetY - focusY) * ease;
-      const shiftX = (focusX - .24) * .22 + drift;
-      const shiftY = (focusY - .36) * .26 - drift * .6;
 
       for (let y = 0; y < rows; y++) {
         const phase = y * .19 - time * .9;
@@ -46,15 +37,20 @@ export function WaterRipples() {
           const offset = slope * .85 + surface[i] * .25;
           const swell = Math.sin(x * .14 + phase + offset)
             + .7 * Math.sin(x * .23 - phase * .72 - time * .35 - offset);
-          const u = x / (columns - 1) - shiftX + horizontal * .037;
-          const v = y / (rows - 1) - shiftY + vertical * .055;
+          const u = x / (columns - 1);
+          const v = y / (rows - 1);
           // Warp the band axis so the blue ribbons curve and overlap.
           const flow = v - .45 * u + .12 * Math.sin(u * 5.8 + v * 1.8 - time * .18)
             + .05 * Math.sin(u * 9 - v * 4 + time * .12);
-          const broad = .5 + .5 * Math.cos(flow * 15 + u * 2);
-          const ribbon = broad * broad;
+          const bandPhase = flow * 15 + u * 2;
+          const broad = .5 + .5 * Math.cos(bandPhase);
+          const wave = Math.min(.72, Math.abs(surface[i]) * .65 + Math.abs(slope) * .85);
+          // Average adjacent colors along the gradient as the ripple passes.
+          const left = .5 + .5 * Math.cos(bandPhase - 1.15);
+          const right = .5 + .5 * Math.cos(bandPhase + 1.15);
+          const ribbon = broad * broad * (1 - wave) + (left * left + right * right) * .5 * wave;
           const seam = .5 + .5 * Math.sin(flow * 24 - u * 3.2 + .55);
-          const glint = seam * seam * seam * ribbon;
+          const glint = seam * seam * seam * ribbon * (1 - wave * .65);
           const shade = .62 + .38 * Math.min(1, Math.abs(v - .36) * 2);
           const light = Math.max(-1, Math.min(1, swell * .055 + slope * .58));
           const p = i * 4;
@@ -130,10 +126,8 @@ export function WaterRipples() {
 
     function move(event: PointerEvent) {
       if (reducedMotion.matches || event.pointerType === "touch") return;
-      targetX = event.clientX / window.innerWidth;
-      targetY = event.clientY / window.innerHeight;
-      const x = targetX * (columns - 1);
-      const y = targetY * (rows - 1);
+      const x = event.clientX / window.innerWidth * (columns - 1);
+      const y = event.clientY / window.innerHeight * (rows - 1);
       const from = lastPoint ?? { x, y };
       const distance = Math.hypot(x - from.x, y - from.y);
       if (lastPoint && distance < 1.5) return;
@@ -148,8 +142,6 @@ export function WaterRipples() {
 
     function resetPointer() {
       lastPoint = undefined;
-      targetX = .24;
-      targetY = .36;
     }
 
     const resizeObserver = new ResizeObserver(resize);
