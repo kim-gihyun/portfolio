@@ -243,48 +243,6 @@ a { color: inherit; text-decoration: none; }
 }
 ::-webkit-scrollbar-thumb:hover { background: var(--muted); }
 
-.cursor-optics { position: fixed; pointer-events: none; }
-
-.circle-cursor {
-  position: fixed;
-  top: -16px;
-  left: -16px;
-  z-index: var(--z-cursor);
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  pointer-events: none;
-  visibility: hidden;
-  background-color: rgb(196 228 248 / .22);
-  box-shadow: inset 0 0 0 1px rgb(230 247 255 / .7), inset 0 1px 4px rgb(239 250 255 / .36);
-  backdrop-filter: blur(5px) saturate(1.2);
-  transition: background-color 130ms ease, box-shadow 130ms ease;
-}
-
-.circle-cursor::after {
-  content: "";
-  position: absolute;
-  inset: 9px;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgb(77 151 211 / .86), rgb(108 173 222 / .23) 56%, transparent 76%);
-  transition: opacity 130ms ease;
-}
-
-.circle-cursor.is-clear {
-  background-color: rgb(196 228 248 / .04);
-  box-shadow: inset 0 0 0 1px rgb(230 247 255 / .64), inset 0 -1px 2px rgb(22 81 123 / .26);
-  backdrop-filter: saturate(1.28) contrast(1.06);
-}
-
-@supports (backdrop-filter: url("#cursor-refraction")) {
-  .circle-cursor.is-clear { backdrop-filter: url("#cursor-refraction") saturate(1.16); }
-}
-
-.circle-cursor.is-clear::after { opacity: 0; }
-
-.circle-cursor-active .circle-cursor { visibility: visible; }
-html.circle-cursor-active,
-html.circle-cursor-active * { cursor: none; }
 /* ============================================================================
    TEXT REVEAL (masked words)
    ========================================================================== */
