@@ -46,12 +46,13 @@ export const viewport: Viewport = {
 };
 
 // No-flash theme + js flag, applied before first paint.
-const bootScript = `(function(){try{var t=localStorage.getItem('gk-theme');var d=t?t==='dark':true;var r=document.documentElement;r.setAttribute('data-theme',d?'dark':'light');r.classList.add('js');}catch(e){document.documentElement.setAttribute('data-theme','dark');}})();`;
+const bootScript = `document.documentElement.classList.add('js');`;
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html
       lang="en"
+      data-theme="dark"
       className={`${geistSans.variable} ${geistMono.variable}`}
       suppressHydrationWarning
     >

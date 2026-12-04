@@ -1327,8 +1327,8 @@ html:not(.js) .preloader { display: none; }
 @media(max-width:700px){.is-open .name-destination:nth-child(1){top:12%}.is-open .name-destination:nth-child(2),.is-open .name-destination:nth-child(5){top:27%}.is-open .name-destination:nth-child(3),.is-open .name-destination:nth-child(4){top:78%}}
 
 /* The title withdraws so the five destinations become the foreground. */
-.name-trigger .name-full{display:block;color:var(--accent-ink);font-style:normal;transform-origin:center;transition:transform .85s cubic-bezier(.16,1,.3,1),opacity .45s ease,filter .6s ease}
-.name-trigger .name-monogram{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) scale(1.2);font-style:italic;font-size:.7em;opacity:0;filter:blur(7px);transition:transform .85s cubic-bezier(.16,1,.3,1),opacity .65s ease,filter .85s ease;pointer-events:none}
+.name-trigger .name-full{display:block;color:#f4f7ff;font-style:normal;transform-origin:center;transition:transform .85s cubic-bezier(.16,1,.3,1),opacity .45s ease,filter .6s ease}
+.name-trigger .name-monogram{color:#f4f7ff;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) scale(1.2);font-style:italic;font-size:.7em;opacity:0;filter:blur(7px);transition:transform .85s cubic-bezier(.16,1,.3,1),opacity .65s ease,filter .85s ease;pointer-events:none}
 .is-open .name-full{transform:scale(.4);opacity:0;filter:blur(5px)}
 .is-open .name-trigger .name-monogram{transform:translate(-50%,-50%) scale(.85);opacity:.55;filter:blur(1.5px)}
 .name-description,.name-actions{transition:opacity .35s ease,transform .6s cubic-bezier(.16,1,.3,1),filter .45s ease}
@@ -1493,3 +1493,148 @@ html:not(.js) .preloader { display: none; }
   background: var(--bg-2);
 }
 .chatbot-app a { text-decoration: underline; text-underline-offset: .2em; }
+
+/* Bring the hero in as the loader hands off to the homepage. */
+:root:not([data-theme="dark"]) .name-trigger :is(.name-full, .name-monogram) {
+  color: #152d54;
+}
+[data-site-ready="true"] .name-scene {
+  animation: name-scene-arrival 1s cubic-bezier(.2,.7,.2,1) both;
+}
+@keyframes name-scene-arrival {
+  from { opacity: 0; translate: 0 14px; }
+  to { opacity: 1; translate: 0 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-site-ready="true"] .name-scene { animation: none; }
+}
+
+.planet-home { min-height: 100svh; display: grid; align-content: center; gap: 3rem; padding-block: 8rem 4rem; }
+.planet-intro { text-align: center; }
+.planet-intro h1 { color: #f4f7ff; font-size: clamp(3rem, 8vw, 7rem); line-height: 1; padding: 0; cursor: auto; }
+.planet-intro p { color: var(--ink-2); font-size: clamp(1.1rem, 2.2vw, 1.55rem); margin-top: 1rem; }
+.planet-nav { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 1rem; }
+.planet-link { display: grid; justify-items: center; align-content: start; gap: .34rem; text-align: center; padding: .35rem; border-radius: .35rem; }
+.planet-link strong { font-size: clamp(1.1rem, 2vw, 1.55rem); font-weight: normal; }
+.planet-link:hover strong, .planet-link:focus-visible strong { color: var(--planet); }
+.planet-link:focus-visible { outline: 1px solid var(--planet); }
+.planet-art { display: grid; place-items: center; position: relative; width: 108px; height: 104px; margin-bottom: .35rem; }
+[data-site-ready="true"] .planet-home { animation: name-scene-arrival .9s ease-out both; }
+.research-planet-section { padding-block: 2rem; scroll-margin-top: 6rem; }
+.research-planet-section > h2 { font-size: clamp(2rem, 4vw, 3rem); margin-bottom: .8rem; }
+.research-planet-section > h3 { font-size: 1.5rem; margin-top: 2rem; }
+@media (max-width: 760px) { .planet-nav { grid-template-columns: repeat(2, minmax(0, 1fr)); } .planet-link:last-child { grid-column: 1 / -1; } .planet-home { gap: 1.5rem; padding-top: 6.5rem; } }
+@media (prefers-reduced-motion: reduce) { [data-site-ready="true"] .planet-home { animation: none; } }
+
+/* Leave a clear center for the name throughout the orbit. */
+.planet-art { height: 72px; width: 82px; }
+@media (min-width: 761px) {
+  .planet-home { position: relative; display: grid; place-items: center; min-height: max(760px, 100svh); padding-block: 6rem 3rem; }
+  .planet-intro { position: relative; z-index: 1; pointer-events: none; }
+  .planet-intro h1 { font-size: clamp(3rem, 6.1vw, 5.5rem); }
+  .planet-nav { position: absolute; display: block; inset: 6rem 0 3rem; pointer-events: none; }
+  .planet-link {
+    position: absolute; top: 0; left: 0;
+    width: 148px;
+    pointer-events: auto;
+    offset-path: ellipse(39% 34% at 50% 50%);
+    offset-rotate: 0deg;
+    offset-distance: calc(var(--order) * 20%);
+    animation: planet-around-name 105s linear infinite;
+    animation-delay: calc(var(--order) * -21s);
+  }
+  .planet-nav:hover .planet-link, .planet-nav:focus-within .planet-link { animation-play-state: paused; }
+  @keyframes planet-around-name { from { offset-distance: 0%; } to { offset-distance: 100%; } }
+}
+@media (min-width: 761px) and (prefers-reduced-motion: reduce) {
+  .planet-link { animation: none; }
+}
+
+.nav-inner.nav-inner-centered { justify-content: center; }
+.nav-inner-centered .nav-right { position: absolute; right: 0; }
+.nav-inner-centered { position: relative; }
+
+.planet-art { overflow: visible; }
+.planet-sphere::before,
+
+.star-flight {
+  position: fixed;
+  inset: 0;
+  z-index: 150;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(circle at var(--flight-x) var(--flight-y),
+    white, var(--flight-color) 8%, color-mix(in srgb, var(--flight-color) 24%, #030611) 35%, #030611 75%);
+}
+
+.planet-flight-active { pointer-events: none; }
+.planet-flight-active .planet-link { animation-play-state: paused; pointer-events: none; }
+.star-flight { background: #030611; }
+
+.research-layout { display: grid; grid-template-columns: 10rem minmax(0, 1fr); gap: clamp(1rem, 4vw, 3rem); align-items: start; }
+.research-switcher { display: grid; gap: .45rem; position: sticky; top: 6rem; padding-block: 2rem; }
+.research-switcher a { display: block; padding: .7rem .8rem; border: 1px solid var(--line); border-radius: .35rem; }
+.research-switcher a:hover, .research-switcher a:focus-visible,
+.research-layout:not(:has(#shin-group:target)) .research-switcher a[href="#laidlaw"],
+.research-layout:has(#shin-group:target) .research-switcher a[href="#shin-group"] {
+  color: var(--accent-ink); border-color: var(--accent-ink); background: var(--bg-2);
+}
+.research-layout:not(:has(#shin-group:target)) #shin-group,
+.research-layout:has(#shin-group:target) #laidlaw { display: none; }
+@media (max-width: 720px) {
+  .research-layout { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .research-switcher { position: static; grid-template-columns: repeat(2, 1fr); padding-block: 0; }
+}
+
+.planet-home { position: relative; }
+
+@media (min-width: 761px) {
+  
+
+  .planet-flight-active .planet-nav .planet-link { animation-play-state: paused; }
+}
+.planet-telemetry {
+  position: absolute; top: 100%; left: 50%; translate: -50% -3px;
+  font: .63rem/1.4 var(--font-mono); white-space: nowrap;
+  color: var(--planet); opacity: 0; pointer-events: none;
+  transition: opacity .24s, translate .24s;
+}
+.planet-link { position: relative; }
+@media (min-width: 761px) { .planet-link { position: absolute; } }
+.planet-link:is(:hover,:focus-visible) .planet-telemetry { opacity: 1; translate: -50% 1px; }
+.page { animation: destination-arrival .38s ease-out both; }
+@keyframes destination-arrival { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .page { animation: none; } }
+
+
+.planet-sphere {
+  width: 57px; aspect-ratio: 1; border-radius: 50%;
+  background: radial-gradient(circle at 32% 24%, var(--planet), #091224 74%);
+}
+.planet-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+[data-planets3d="true"] .planet-sphere { opacity: 0; }
+
+.planet-hud-ring, .planet-hud-leader {
+  position: absolute;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity .28s ease, scale .38s cubic-bezier(.2,.7,.2,1), rotate .38s cubic-bezier(.2,.7,.2,1);
+}
+.planet-hud-ring {
+  width: 76px; aspect-ratio: 1; border-radius: 50%;
+  border: 1px dashed color-mix(in srgb, var(--planet) 72%, transparent);
+  scale: .76; rotate: -12deg;
+}
+.planet-hud-leader {
+  width: 1px; height: 9px; top: calc(50% + 39px);
+  background: linear-gradient(var(--planet), transparent);
+  scale: 1 0; transform-origin: top;
+}
+.planet-link:is(:hover,:focus-visible) .planet-hud-ring { opacity: .8; scale: 1; rotate: 0deg; }
+.planet-link:is(:hover,:focus-visible) .planet-hud-leader { opacity: .7; scale: 1; }
+.planet-flight-active .planet-hud-ring,
+.planet-flight-active .planet-hud-leader,
+.planet-flight-active .planet-telemetry { opacity: 0 !important; }
+.star-flight {
+  background: radial-gradient(ellipse at 50% 60%, color-mix(in srgb, var(--landing-color, #8ab5eb) 15%, #030611), #030611 70%);
+}

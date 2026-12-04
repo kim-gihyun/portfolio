@@ -45,8 +45,8 @@ export default async function PostPage({ params }: { params: Promise<{ slug: str
   return (
     <article className="page post">
       <header className="post-head shell">
-        <Link href="/blog/" className="ulink post-back" data-cursor="link">
-          ← The log
+        <Link href="/research/#shin-group" className="ulink post-back" data-cursor="link">
+          ← Shin Group notes
         </Link>
         <div className="post-meta readout tnum">
           {fmtDate(post.meta.date)} · {post.meta.readMins} min

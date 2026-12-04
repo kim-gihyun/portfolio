@@ -1,48 +1,88 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useRef, type CSSProperties, type MouseEvent } from "react";
+import { useRouter } from "next/navigation";
+import { PlanetCanvas } from "./PlanetCanvas";
 
-const branches = [
-  { label: "Shin Group", detail: "TENG & materials", href: "/portfolio/#shin-group", x: 0, y: -40, color: "#efa477", primary: false },
-  { label: "CV", detail: "Experience & education", href: "/cv", x: 36, y: -22, color: "#52bff0", primary: true },
-  { label: "Projects", detail: "All research & builds", href: "/portfolio", x: 36, y: 24, color: "#f08e60", primary: true },
-  { label: "Miscellaneous", detail: "Places, keyboards & music", href: "/personal", x: 0, y: 39, color: "#b8ceca", primary: false },
-  { label: "Robocon", detail: "Robotics & fabrication", href: "/portfolio/#robocon", x: -36, y: 24, color: "#d2a1cf", primary: false },
-  { label: "Laidlaw", detail: "Atmospheric turbulence", href: "/portfolio/#laidlaw", x: -36, y: -22, color: "#0297de", primary: false },
+const planets = [
+  { name: "About me", href: "/about/", color: "#82baff", preview: "Background · HKU" },
+  { name: "CV", href: "/cv/", color: "#b4a5ea", preview: "Education · Experience" },
+  { name: "Projects", href: "/portfolio/", color: "#ffd09a", preview: "CAD · Robotics" },
+  { name: "Miscellaneous", href: "/personal/", color: "#82c7b9", preview: "Travel · Keyboards · Music" },
+  { name: "Research", href: "/research/", color: "#79c8ea", preview: "Laidlaw · TENGs · C-TPU" },
 ];
 
+const colors = planets.map(planet => planet.color);
+
 export function HomeHero() {
-  const [open, setOpen] = useState(false);
-  const [ready, setReady] = useState(false);
-  useEffect(() => {
-    const delay = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 750;
-    const timer = window.setTimeout(() => setReady(open), open ? delay : 0);
-    return () => window.clearTimeout(timer);
-  }, [open]);
-  return <section className={`home-reveal ${open ? "is-open" : ""} ${ready && open ? "are-ready" : ""}`}
-    onKeyDown={e => { if (e.key === "Escape") setOpen(false); }}
-    onMouseLeave={() => setOpen(false)}
-    onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false); }}>
-    <div className="name-scene shell" onPointerMove={e => {
-      const rect = e.currentTarget.getBoundingClientRect();
-      if (e.pointerType === "mouse") {
-        const distance = Math.hypot((e.clientX-rect.left-rect.width*.5)/(rect.width*.46),(e.clientY-rect.top-rect.height*.5)/(rect.height*.44));
-        const overButton = (e.target as HTMLElement).closest(".name-destination,.name-trigger");
-        if (distance > 1 && !overButton) setOpen(false);
-      }
-    }}>
-      <div className="name-core">
-        <h1><button className="name-trigger" aria-label="Gihyun Kim" aria-expanded={open} aria-controls="home-branches" onPointerEnter={e => { if (e.pointerType === "mouse") setOpen(true); }} onFocus={() => setOpen(true)} onClick={() => setOpen(true)}>
-          <span className="name-full" aria-hidden>Gihyun Kim</span><span className="name-monogram" aria-hidden>GK</span>
-        </button></h1>
-        <p className="name-description" aria-hidden={open}>Mechanical engineering student at HKU.</p>
-      </div>
-      <nav id="home-branches" className="name-destinations" aria-label="My work and interests">
-        {branches.map(b => <Link key={b.label} href={b.href} inert={!b.primary && (!open || !ready)} className={`name-destination ${b.primary ? `name-destination--primary name-destination--${b.label.toLowerCase()}` : ""}`} style={{"--nx":`${b.x}%`,"--ny":`${b.y}%`,"--branch":b.color} as CSSProperties}>
-          <span className="name-branch-dot"/><span><b>{b.label}</b><small>{b.detail}</small></span><span className="name-branch-arrow" aria-hidden>↗</span>
-        </Link>)}
+  const router = useRouter();
+  const flight = useRef<HTMLDivElement>(null);
+  const navigating = useRef(false);
+  const animation = useRef<Animation | null>(null);
+
+  useEffect(() => () => animation.current?.cancel(), []);
+
+  function enterStar(event: MouseEvent<HTMLAnchorElement>, href: string, color: string) {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey
+      || event.shiftKey || event.altKey || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const overlay = flight.current;
+    const star = event.currentTarget.querySelector(".planet-sphere");
+    if (!overlay || !star) return;
+    event.preventDefault();
+    if (navigating.current) return;
+    navigating.current = true;
+    const bounds = star.getBoundingClientRect();
+    const scene = event.currentTarget.closest<HTMLElement>(".planet-home")!;
+    const sceneBounds = scene.getBoundingClientRect();
+    const x = bounds.left + bounds.width / 2;
+    const y = bounds.top + bounds.height / 2;
+    const dx = window.innerWidth / 2 - x;
+    const dy = window.innerHeight / 2 - y;
+    scene.style.transformOrigin = `${x - sceneBounds.left}px ${y - sceneBounds.top}px`;
+    scene.classList.add("planet-flight-active");
+    overlay.style.setProperty("--landing-color", color);
+    overlay.animate([
+      { opacity: 0 },
+      { opacity: 0, offset: .58 },
+      { opacity: .72, offset: .86 },
+      { opacity: 1 },
+    ], { duration: 1080, fill: "forwards" });
+    const motion = scene.animate([
+      { transform: "translate3d(0,0,0) scale(1)", easing: "cubic-bezier(.35,0,.2,1)" },
+      { transform: `translate3d(${dx}px,${dy}px,0) scale(2.4)`, offset: .46, easing: "cubic-bezier(.42,0,.72,.6)" },
+      { transform: `translate3d(${dx}px,${dy}px,0) scale(16)`, offset: .85, easing: "ease-out" },
+      { transform: `translate3d(${dx}px,${dy - 38}px,0) scale(24)` },
+    ], { duration: 1080, fill: "forwards" });
+    animation.current = motion;
+    void motion.finished.then(() => router.push(href), () => {});
+  }
+
+  return (
+    <>
+    <section className="planet-home shell">
+      <header className="planet-intro">
+        <h1 className="name-trigger">Gihyun Kim</h1>
+        <p>Mechanical engineering student at HKU.</p>
+      </header>
+      <nav className="planet-nav" aria-label="Explore the portfolio">
+        {planets.map(({ name, href, color, preview }, index) => (
+          <Link key={href} href={href} className="planet-link" aria-label={name}
+            onClick={event => enterStar(event, href, color)}
+            style={{ "--planet": color, "--order": index } as CSSProperties}>
+            <span className="planet-art" aria-hidden="true">
+              <span className="planet-sphere" />
+              <span className="planet-hud-ring" />
+              <span className="planet-hud-leader" />
+            </span>
+            <strong>{name}</strong>
+            <span className="planet-telemetry">{preview}</span>
+          </Link>
+        ))}
       </nav>
-    </div>
-  </section>;
+      <PlanetCanvas colors={colors} />
+    </section>
+    <div className="star-flight" ref={flight} aria-hidden="true" />
+    </>
+  );
 }

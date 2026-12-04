@@ -40,9 +40,9 @@ export const focusAreas = [
 export type NavItem = { label: string; href: string; index: string };
 export const navItems: NavItem[] = [
   { label: "Home", href: "/", index: "00" },
-  { label: "Projects", href: "/portfolio", index: "01" },
   { label: "CV", href: "/cv", index: "02" },
+  { label: "Projects", href: "/portfolio", index: "01" },
+  { label: "Research", href: "/research", index: "05" },
   { label: "About", href: "/about", index: "03" },
   { label: "Personal", href: "/personal", index: "04" },
-  { label: "Notes", href: "/blog", index: "05" },
 ];

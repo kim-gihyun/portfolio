@@ -17,7 +17,7 @@ const sections = [
   { id: "chatbots", label: "Chatbots" },
 ];
 
-function LaidlawResearch() {
+export function LaidlawResearch() {
   return <article className="laidlaw-project">
     <div className="laidlaw-summary">
       <p className="readout">Laidlaw Scholars Programme · HKU · Summer 2026</p>

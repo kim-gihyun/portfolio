@@ -4,8 +4,6 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { navItems, profile } from "@/lib/data/profile";
-import { ThemeToggle } from "./ThemeToggle";
-import { Magnetic } from "@/components/ui/Magnetic";
 
 export function Nav() {
   const pathname = usePathname();
@@ -63,20 +61,7 @@ export function Nav() {
   return (
     <>
       <header className={`nav ${scrolled ? "is-scrolled" : ""}`}>
-        <div className="nav-inner shell">
-          <Magnetic strength={0.25}>
-            <Link href="/" className="brand" aria-label="Gihyun Kim — home" data-cursor="link">
-              <span className="brand-mark" aria-hidden>
-                <span>G</span>
-                <span>K</span>
-              </span>
-              <span className="brand-text">
-                <b>Gihyun Kim</b>
-                <span className="readout">Mechanical Engineering · HKU</span>
-              </span>
-            </Link>
-          </Magnetic>
-
+        <div className="nav-inner shell nav-inner-centered">
           <nav className="nav-links" aria-label="Primary">
             {navItems.map((item) => (
               <Link
@@ -92,7 +77,6 @@ export function Nav() {
           </nav>
 
           <div className="nav-right">
-            <ThemeToggle />
             <button
               ref={burgerRef}
               type="button"
