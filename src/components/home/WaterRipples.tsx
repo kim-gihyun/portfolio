@@ -4,12 +4,6 @@ import { useEffect, useRef } from "react";
 
 const FRAME_MS = 1000 / 30;
 
-const RIBBONS = [
-  { center: (x: number) => .46 - .22 * Math.sin(6.9 * x - .46), region: .22, spread: .36, label: "y = .46 − .22 sin(6.9x − .46)", labelX: .08, labelY: .21 },
-  { center: (x: number) => .59 - .28 * Math.exp(-((x - .45) ** 2) / .043), region: .48, spread: .36, label: "y = .59 − .28 exp(−(x − .45)²/.043)", labelX: .38, labelY: .79 },
-  { center: (x: number) => .54 + .18 * Math.sin(8.7 * x + .8) + .10 * (x - .5), region: .82, spread: .39, label: "y = .54 + .18 sin(8.7x + .8) + .10(x − .5)", labelX: .65, labelY: .27 },
-];
-
 export function WaterRipples() {
   const ref = useRef<HTMLCanvasElement>(null);
 
@@ -29,12 +23,13 @@ export function WaterRipples() {
     let pixels: ImageData;
     let frame = 0;
     let lastDraw = 0;
+    let lastDisturbance = -Infinity;
+    const animatedEquations = new Set<HTMLElement>();
     let pointerX = 0, pointerY = 0, influence = 0;
     let pointerInside = false;
     let lastPoint: { x: number; y: number } | undefined;
 
     function draw(now: number) {
-      const time = reducedMotion.matches ? 0 : now / 1000;
       const dark = document.documentElement.dataset.theme === "dark";
       const data = pixels.data;
 
@@ -54,24 +49,19 @@ export function WaterRipples() {
           const u = (x + (dy * 1.32 - dx * .22) * bend + horizontal * 1.6) / (columns - 1);
           const v = (y - (dx * 1.32 + dy * .22) * bend + vertical * 1.6) / (rows - 1);
 
-          // One continuous color ramp, sampled along a curved, folded axis.
-          const axis = v - .24 * u + .17 * Math.sin(5.8 * u + 1.1 * v - time * .18)
-            + .072 * Math.sin(10 * u - 4 * v + time * .12);
-          const fold = .5 + .5 * Math.cos((axis - .39) * 14.5 + .85 * Math.sin(u * 5 + v * 4));
-          const veil = Math.max(0, 1 - ((axis - .36) / .66) ** 2);
-          const blue = Math.min(1, (.14 + .86 * fold ** 1.9) * veil);
+          const blue = Math.min(1, Math.max(0, 1 - Math.hypot((u - .16) * .83, (v - .14) * .89))) ** 1.65;
           const ripple = Math.max(-1, Math.min(1, horizontal * .75 + vertical * 1.15 + surface[i] * .26));
           const p = i * 4;
-          data[p] = (dark ? 5 + 12 * blue : 230 - 103 * blue) + 22 * ripple;
-          data[p + 1] = (dark ? 15 + 60 * blue : 244 - 35 * blue) + 45 * ripple;
-          data[p + 2] = (dark ? 36 + 93 * blue : 250 - 13 * blue) + 48 * ripple;
+          data[p] = (dark ? 1 + 17 * blue : 230 - 103 * blue) + 22 * ripple;
+          data[p + 1] = (dark ? 2 + 52 * blue : 244 - 35 * blue) + 45 * ripple;
+          data[p + 2] = (dark ? 5 + 89 * blue : 250 - 13 * blue) + 48 * ripple;
           data[p + 3] = 255;
         }
       }
 
       colorContext!.putImageData(pixels, 0, 0);
       ctx!.drawImage(colorLayer, 0, 0, width, height);
-      drawRibbons(radius, dark);
+      moveEquations(now);
       if (reducedMotion.matches) return;
 
       // Advance the damped wave equation on a low-resolution height field.
@@ -88,54 +78,27 @@ export function WaterRipples() {
       [surface, previous] = [previous, surface];
     }
 
-    function drawRibbons(radius: number, dark: boolean) {
-      const context = ctx!;
-      const steps = Math.max(100, Math.ceil(width / 5));
-      const rgb = dark ? "114,209,246" : "5,88,133";
-      for (const ribbon of RIBBONS) {
-        const envelope = (x: number) => Math.exp(-(((x - ribbon.region) / ribbon.spread) ** 2));
-        const tint = context.createLinearGradient(0, 0, width, 0);
-        for (let stop = 0; stop <= 12; stop++) {
-          const x = stop / 12;
-          tint.addColorStop(x, "rgba(" + rgb + "," + (.33 * envelope(x)).toFixed(3) + ")");
-        }
-        context.strokeStyle = tint;
+    function moveEquations(now: number) {
+      if (reducedMotion.matches || now - lastDisturbance > 1800) {
+        for (const ink of animatedEquations) ink.removeAttribute("style");
+        animatedEquations.clear();
+        return;
+      }
 
-        for (let line = 0; line <= 24; line++) {
-          const offset = line / 24;
-          context.lineWidth = line === 0 ? 1.55 : .65;
-          context.globalAlpha = line === 0 ? .95 : .35 + .43 * (1 - offset);
-          context.beginPath();
-          for (let step = 0; step <= steps; step++) {
-            const x = step / steps;
-            const y = ribbon.center(x) + offset * (.022 + .23 * envelope(x)
-              * (.55 + .45 * Math.cos(6 * x + ribbon.region * 3) ** 2));
-            const gx = x * (columns - 1), gy = y * (rows - 1);
-            const dx = (gx - pointerX) / radius, dy = (gy - pointerY) / radius;
-            const weight = Math.max(0, 1 - dx * dx - dy * dy);
-            const bend = weight * weight * influence * radius;
-            const column = Math.min(columns - 2, Math.max(0, Math.floor(gx)));
-            const row = Math.min(rows - 2, Math.max(0, Math.floor(gy)));
-            const i = row * columns + column;
-            const tx = gx - column, ty = gy - row;
-            const upper = surface[i] * (1 - tx) + surface[i + 1] * tx;
-            const lower = surface[i + columns] * (1 - tx) + surface[i + columns + 1] * tx;
-            const swell = upper * (1 - ty) + lower * ty;
-            const px = (gx - (dy * 1.32 - dx * .22) * bend) / (columns - 1) * width;
-            const py = (gy + (dx * 1.32 + dy * .22) * bend + swell * 1.65) / (rows - 1) * height;
-            if (step === 0) context.moveTo(px, py);
-            else context.lineTo(px, py);
-          }
-          context.stroke();
-        }
-
-        context.globalAlpha = 1;
-        if (width >= 700) {
-          context.font = "11px ui-monospace, monospace";
-          context.fillStyle = dark ? "rgba(156,219,248,.53)" : "rgba(6,63,103,.67)";
-          const left = Math.min(ribbon.labelX * width, width - context.measureText(ribbon.label).width - 20);
-          context.fillText(ribbon.label, left, ribbon.labelY * height);
-        }
+      for (const label of document.querySelectorAll<HTMLElement>(".home-equation")) {
+        const ink = label.firstElementChild as HTMLElement | null;
+        if (!ink) continue;
+        const rect = label.getBoundingClientRect();
+        const x = Math.min(columns - 2, Math.max(1, Math.round((rect.left + rect.width / 2) / width * (columns - 1))));
+        const y = Math.min(rows - 2, Math.max(1, Math.round((rect.top + rect.height / 2) / height * (rows - 1))));
+        const i = y * columns + x;
+        const dx = surface[i - 1] - surface[i + 1];
+        const dy = surface[i - columns] - surface[i + columns];
+        if (Math.abs(dx) + Math.abs(dy) < .012 && !animatedEquations.has(ink)) continue;
+        ink.style.setProperty("--wave-x", (Math.max(-3, Math.min(3, dx * 3.5))).toFixed(2) + "px");
+        ink.style.setProperty("--wave-y", (Math.max(-3, Math.min(3, dy * 3.5))).toFixed(2) + "px");
+        ink.style.setProperty("--wave-angle", (Math.max(-2, Math.min(2, dx * 2))).toFixed(2) + "deg");
+        animatedEquations.add(ink);
       }
     }
 
@@ -210,6 +173,7 @@ export function WaterRipples() {
         disturb(from.x + (x - from.x) * t, from.y + (y - from.y) * t, strength);
       }
       lastPoint = { x, y };
+      lastDisturbance = performance.now();
     }
 
     function resetPointer() {
@@ -233,6 +197,7 @@ export function WaterRipples() {
 
     return () => {
       cancelAnimationFrame(frame);
+      for (const ink of animatedEquations) ink.removeAttribute("style");
       resizeObserver.disconnect();
       themeObserver.disconnect();
       reducedMotion.removeEventListener("change", resize);

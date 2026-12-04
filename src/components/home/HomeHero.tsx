@@ -12,6 +12,16 @@ const branches = [
   { label: "Laidlaw", detail: "Atmospheric turbulence", href: "/portfolio/#laidlaw", x: -36, y: -22, color: "#0297de", primary: false },
 ];
 
+const equations = [
+  { text: "F = ma", x: -31, y: -24 },
+  { text: "τ = r × F", x: 29, y: -24 },
+  { text: "σ = Eε", x: -33, y: -4 },
+  { text: "∇ · u = 0", x: 33, y: -4 },
+  { text: "v = fλ", x: -28, y: 21 },
+  { text: "P = IV", x: 30, y: 22 },
+  { text: "Q = CV", x: 0, y: 34 },
+];
+
 export function HomeHero() {
   const [open, setOpen] = useState(false);
   const [ready, setReady] = useState(false);
@@ -34,6 +44,17 @@ export function HomeHero() {
     }}>
       <div className="name-core">
         <h1><button className="name-trigger" aria-label="Gihyun Kim" aria-expanded={open} aria-controls="home-branches" onPointerEnter={e => { if (e.pointerType === "mouse") setOpen(true); }} onFocus={() => setOpen(true)} onClick={() => setOpen(true)}>
+          <span className="home-equations" aria-hidden="true">
+            {equations.map(({ text, x, y }, i) => (
+              <span className="home-equation" key={text} style={{
+                "--equation-x": x + "vw",
+                "--equation-y": y + "svh",
+                "--equation-delay": i * 22 + "ms",
+              } as CSSProperties}>
+                <span className="home-equation-ink">{text}</span>
+              </span>
+            ))}
+          </span>
           <span className="name-full" aria-hidden>Gihyun Kim</span><span className="name-monogram" aria-hidden>GK</span>
         </button></h1>
         <p className="name-description" aria-hidden={open}>Mechanical engineering student at HKU.</p>

@@ -101,7 +101,7 @@ html {
   transition: background-color 0.5s var(--ease-out-quart);
 }
 html[data-theme="dark"] {
-  background-image: radial-gradient(ellipse at 24% 36%, #134879, #050f24);
+  background-image: radial-gradient(ellipse at 24% 36%, #12365e, #010205);
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
@@ -1328,6 +1328,44 @@ html:not(.js) .preloader { display: none; }
 
 /* The title withdraws so the five destinations become the foreground. */
 .name-trigger .name-full{display:block;color:var(--accent-ink);font-style:normal;transform-origin:center;transition:transform .85s cubic-bezier(.16,1,.3,1),opacity .45s ease,filter .6s ease}
+.name-trigger .home-equations {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.name-trigger .home-equation {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  color: color-mix(in srgb, var(--accent-ink) 72%, var(--ink));
+  font: 400 clamp(.68rem, 1.14vw, .98rem)/1.2 var(--font-mono);
+  letter-spacing: .025em;
+  white-space: nowrap;
+  opacity: .62;
+  transform: translate(-50%, -50%) translate(var(--equation-x), var(--equation-y));
+  transition: transform .7s cubic-bezier(.3,.7,.24,1), opacity .7s ease;
+}
+.name-trigger .home-equation-ink {
+  display: block;
+  color: inherit;
+  font: inherit;
+  transform: translate(var(--wave-x, 0px), var(--wave-y, 0px)) rotate(var(--wave-angle, 0deg));
+  transition: transform 75ms linear;
+}
+.is-open .name-trigger .home-equation {
+  transform: translate(-50%, -50%) scale(.14);
+  opacity: 0;
+  transition-delay: var(--equation-delay);
+}
+@media (max-width: 700px) {
+  .name-trigger .home-equation {
+    transform: translate(-50%, -50%) translate(calc(var(--equation-x) * .87), var(--equation-y));
+  }
+  .is-open .name-trigger .home-equation { transform: translate(-50%, -50%) scale(.14); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .name-trigger .home-equation, .name-trigger .home-equation-ink { transition: none; }
+}
 .name-trigger .name-monogram{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%) scale(1.2);font-style:italic;font-size:.7em;opacity:0;filter:blur(7px);transition:transform .85s cubic-bezier(.16,1,.3,1),opacity .65s ease,filter .85s ease;pointer-events:none}
 .is-open .name-full{transform:scale(.4);opacity:0;filter:blur(5px)}
 .is-open .name-trigger .name-monogram{transform:translate(-50%,-50%) scale(.85);opacity:.55;filter:blur(1.5px)}
