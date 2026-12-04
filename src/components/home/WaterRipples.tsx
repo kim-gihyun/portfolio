@@ -4,15 +4,24 @@ import { useEffect, useRef } from "react";
 
 const FRAME_MS = 1000 / 30;
 
+const RIBBONS = [
+  { center: (x: number) => .46 - .22 * Math.sin(6.9 * x - .46), region: .22, spread: .36, label: "y = .46 − .22 sin(6.9x − .46)", labelX: .08, labelY: .21 },
+  { center: (x: number) => .59 - .28 * Math.exp(-((x - .45) ** 2) / .043), region: .48, spread: .36, label: "y = .59 − .28 exp(−(x − .45)²/.043)", labelX: .38, labelY: .79 },
+  { center: (x: number) => .54 + .18 * Math.sin(8.7 * x + .8) + .10 * (x - .5), region: .82, spread: .39, label: "y = .54 + .18 sin(8.7x + .8) + .10(x − .5)", labelX: .65, labelY: .27 },
+];
+
 export function WaterRipples() {
   const ref = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
     const canvas = ref.current;
     const ctx = canvas?.getContext("2d");
-    if (!canvas || !ctx) return;
+    const colorLayer = document.createElement("canvas");
+    const colorContext = colorLayer.getContext("2d");
+    if (!canvas || !ctx || !colorContext) return;
 
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let width = 0, height = 0;
     let columns = 0;
     let rows = 0;
     let surface: Float32Array;
@@ -29,7 +38,7 @@ export function WaterRipples() {
       const dark = document.documentElement.dataset.theme === "dark";
       const data = pixels.data;
 
-      const radius = Math.max(12, Math.min(columns, rows) * .32);
+      const radius = Math.max(7, Math.min(columns, rows) * .17);
       influence = reducedMotion.matches ? 0 : influence + ((pointerInside ? 1 : 0) - influence) * .19;
       if (influence < .002) influence = 0;
 
@@ -51,15 +60,18 @@ export function WaterRipples() {
           const fold = .5 + .5 * Math.cos((axis - .39) * 14.5 + .85 * Math.sin(u * 5 + v * 4));
           const veil = Math.max(0, 1 - ((axis - .36) / .66) ** 2);
           const blue = Math.min(1, (.14 + .86 * fold ** 1.9) * veil);
+          const ripple = Math.max(-1, Math.min(1, horizontal * .75 + vertical * 1.15 + surface[i] * .26));
           const p = i * 4;
-          data[p] = dark ? 5 + 12 * blue : 230 - 103 * blue;
-          data[p + 1] = dark ? 15 + 60 * blue : 244 - 35 * blue;
-          data[p + 2] = dark ? 36 + 93 * blue : 250 - 13 * blue;
+          data[p] = (dark ? 5 + 12 * blue : 230 - 103 * blue) + 22 * ripple;
+          data[p + 1] = (dark ? 15 + 60 * blue : 244 - 35 * blue) + 45 * ripple;
+          data[p + 2] = (dark ? 36 + 93 * blue : 250 - 13 * blue) + 48 * ripple;
           data[p + 3] = 255;
         }
       }
 
-      ctx!.putImageData(pixels, 0, 0);
+      colorContext!.putImageData(pixels, 0, 0);
+      ctx!.drawImage(colorLayer, 0, 0, width, height);
+      drawRibbons(radius, dark);
       if (reducedMotion.matches) return;
 
       // Advance the damped wave equation on a low-resolution height field.
@@ -76,6 +88,57 @@ export function WaterRipples() {
       [surface, previous] = [previous, surface];
     }
 
+    function drawRibbons(radius: number, dark: boolean) {
+      const context = ctx!;
+      const steps = Math.max(100, Math.ceil(width / 5));
+      const rgb = dark ? "114,209,246" : "5,88,133";
+      for (const ribbon of RIBBONS) {
+        const envelope = (x: number) => Math.exp(-(((x - ribbon.region) / ribbon.spread) ** 2));
+        const tint = context.createLinearGradient(0, 0, width, 0);
+        for (let stop = 0; stop <= 12; stop++) {
+          const x = stop / 12;
+          tint.addColorStop(x, "rgba(" + rgb + "," + (.33 * envelope(x)).toFixed(3) + ")");
+        }
+        context.strokeStyle = tint;
+
+        for (let line = 0; line <= 24; line++) {
+          const offset = line / 24;
+          context.lineWidth = line === 0 ? 1.55 : .65;
+          context.globalAlpha = line === 0 ? .95 : .35 + .43 * (1 - offset);
+          context.beginPath();
+          for (let step = 0; step <= steps; step++) {
+            const x = step / steps;
+            const y = ribbon.center(x) + offset * (.022 + .23 * envelope(x)
+              * (.55 + .45 * Math.cos(6 * x + ribbon.region * 3) ** 2));
+            const gx = x * (columns - 1), gy = y * (rows - 1);
+            const dx = (gx - pointerX) / radius, dy = (gy - pointerY) / radius;
+            const weight = Math.max(0, 1 - dx * dx - dy * dy);
+            const bend = weight * weight * influence * radius;
+            const column = Math.min(columns - 2, Math.max(0, Math.floor(gx)));
+            const row = Math.min(rows - 2, Math.max(0, Math.floor(gy)));
+            const i = row * columns + column;
+            const tx = gx - column, ty = gy - row;
+            const upper = surface[i] * (1 - tx) + surface[i + 1] * tx;
+            const lower = surface[i + columns] * (1 - tx) + surface[i + columns + 1] * tx;
+            const swell = upper * (1 - ty) + lower * ty;
+            const px = (gx - (dy * 1.32 - dx * .22) * bend) / (columns - 1) * width;
+            const py = (gy + (dx * 1.32 + dy * .22) * bend + swell * 1.65) / (rows - 1) * height;
+            if (step === 0) context.moveTo(px, py);
+            else context.lineTo(px, py);
+          }
+          context.stroke();
+        }
+
+        context.globalAlpha = 1;
+        if (width >= 700) {
+          context.font = "11px ui-monospace, monospace";
+          context.fillStyle = dark ? "rgba(156,219,248,.53)" : "rgba(6,63,103,.67)";
+          const left = Math.min(ribbon.labelX * width, width - context.measureText(ribbon.label).width - 20);
+          context.fillText(ribbon.label, left, ribbon.labelY * height);
+        }
+      }
+    }
+
     function tick(now: number) {
       if (now - lastDraw >= FRAME_MS - 2) {
         draw(now);
@@ -89,7 +152,11 @@ export function WaterRipples() {
       frame = 0;
       resetPointer();
       if (document.hidden) return;
-      if (reducedMotion.matches) draw(0);
+      if (reducedMotion.matches) {
+        surface.fill(0);
+        previous.fill(0);
+        draw(0);
+      }
       else frame = requestAnimationFrame(tick);
     }
 
@@ -98,8 +165,14 @@ export function WaterRipples() {
       const cell = Math.max(5, Math.max(bounds.width, bounds.height) / 300);
       columns = Math.max(3, Math.round(bounds.width / cell));
       rows = Math.max(3, Math.round(bounds.height / cell));
-      canvas!.width = columns;
-      canvas!.height = rows;
+      width = bounds.width;
+      height = bounds.height;
+      const ratio = Math.min(window.devicePixelRatio || 1, 2);
+      canvas!.width = Math.round(width * ratio);
+      canvas!.height = Math.round(height * ratio);
+      ctx!.setTransform(ratio, 0, 0, ratio, 0, 0);
+      colorLayer.width = columns;
+      colorLayer.height = rows;
       surface = new Float32Array(columns * rows);
       previous = new Float32Array(columns * rows);
       pixels = ctx!.createImageData(columns, rows);
