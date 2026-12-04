@@ -20,6 +20,8 @@ export function WaterRipples() {
     let pixels: ImageData;
     let frame = 0;
     let lastDraw = 0;
+    let pointerX = 0, pointerY = 0, influence = 0;
+    let pointerInside = false;
     let lastPoint: { x: number; y: number } | undefined;
 
     function draw(now: number) {
@@ -27,36 +29,32 @@ export function WaterRipples() {
       const dark = document.documentElement.dataset.theme === "dark";
       const data = pixels.data;
 
+      const radius = Math.max(12, Math.min(columns, rows) * .32);
+      influence = reducedMotion.matches ? 0 : influence + ((pointerInside ? 1 : 0) - influence) * .19;
+      if (influence < .002) influence = 0;
+
       for (let y = 0; y < rows; y++) {
-        const phase = y * .19 - time * .9;
+        const dy = (y - pointerY) / radius;
         for (let x = 0; x < columns; x++) {
           const i = y * columns + x;
           const horizontal = surface[x ? i - 1 : i] - surface[x + 1 < columns ? i + 1 : i];
           const vertical = surface[y ? i - columns : i] - surface[y + 1 < rows ? i + columns : i];
-          const slope = horizontal + .65 * vertical;
-          const offset = slope * .85 + surface[i] * .25;
-          const swell = Math.sin(x * .14 + phase + offset)
-            + .7 * Math.sin(x * .23 - phase * .72 - time * .35 - offset);
-          const u = x / (columns - 1);
-          const v = y / (rows - 1);
-          // Warp the band axis so the blue ribbons curve and overlap.
-          const flow = v - .45 * u + .12 * Math.sin(u * 5.8 + v * 1.8 - time * .18)
-            + .05 * Math.sin(u * 9 - v * 4 + time * .12);
-          const bandPhase = flow * 15 + u * 2;
-          const broad = .5 + .5 * Math.cos(bandPhase);
-          const wave = Math.min(.72, Math.abs(surface[i]) * .65 + Math.abs(slope) * .85);
-          // Average adjacent colors along the gradient as the ripple passes.
-          const left = .5 + .5 * Math.cos(bandPhase - 1.15);
-          const right = .5 + .5 * Math.cos(bandPhase + 1.15);
-          const ribbon = broad * broad * (1 - wave) + (left * left + right * right) * .5 * wave;
-          const seam = .5 + .5 * Math.sin(flow * 24 - u * 3.2 + .55);
-          const glint = seam * seam * seam * ribbon * (1 - wave * .65);
-          const shade = .62 + .38 * Math.min(1, Math.abs(v - .36) * 2);
-          const light = Math.max(-1, Math.min(1, swell * .055 + slope * .58));
+          const dx = (x - pointerX) / radius;
+          const falloff = Math.max(0, 1 - dx * dx - dy * dy);
+          const bend = falloff * falloff * influence * radius;
+          const u = (x + (dy * 1.32 - dx * .22) * bend + horizontal * 1.6) / (columns - 1);
+          const v = (y - (dx * 1.32 + dy * .22) * bend + vertical * 1.6) / (rows - 1);
+
+          // One continuous color ramp, sampled along a curved, folded axis.
+          const axis = v - .24 * u + .17 * Math.sin(5.8 * u + 1.1 * v - time * .18)
+            + .072 * Math.sin(10 * u - 4 * v + time * .12);
+          const fold = .5 + .5 * Math.cos((axis - .39) * 14.5 + .85 * Math.sin(u * 5 + v * 4));
+          const veil = Math.max(0, 1 - ((axis - .36) / .66) ** 2);
+          const blue = Math.min(1, (.14 + .86 * fold ** 1.9) * veil);
           const p = i * 4;
-          data[p] = dark ? 5 + shade * (14 * ribbon + 17 * glint) + 10 * light : 226 - 30 * ribbon + 13 * glint + 10 * light;
-          data[p + 1] = dark ? 15 + shade * (53 * ribbon + 32 * glint) + 16 * light : 239 - 18 * ribbon + 11 * glint + 12 * light;
-          data[p + 2] = dark ? 36 + shade * (88 * ribbon + 24 * glint) + 23 * light : 251 - 2 * ribbon + 3 * glint + 5 * light;
+          data[p] = dark ? 5 + 12 * blue : 230 - 103 * blue;
+          data[p + 1] = dark ? 15 + 60 * blue : 244 - 35 * blue;
+          data[p + 2] = dark ? 36 + 93 * blue : 250 - 13 * blue;
           data[p + 3] = 255;
         }
       }
@@ -89,12 +87,9 @@ export function WaterRipples() {
     function syncAnimation() {
       cancelAnimationFrame(frame);
       frame = 0;
-      lastPoint = undefined;
+      resetPointer();
       if (document.hidden) return;
-      if (reducedMotion.matches) {
-        resetPointer();
-        draw(0);
-      }
+      if (reducedMotion.matches) draw(0);
       else frame = requestAnimationFrame(tick);
     }
 
@@ -108,7 +103,8 @@ export function WaterRipples() {
       surface = new Float32Array(columns * rows);
       previous = new Float32Array(columns * rows);
       pixels = ctx!.createImageData(columns, rows);
-      lastPoint = undefined;
+      influence = 0;
+      resetPointer();
       draw(performance.now());
     }
 
@@ -128,6 +124,9 @@ export function WaterRipples() {
       if (reducedMotion.matches || event.pointerType === "touch") return;
       const x = event.clientX / window.innerWidth * (columns - 1);
       const y = event.clientY / window.innerHeight * (rows - 1);
+      pointerX = x;
+      pointerY = y;
+      pointerInside = true;
       const from = lastPoint ?? { x, y };
       const distance = Math.hypot(x - from.x, y - from.y);
       if (lastPoint && distance < 1.5) return;
@@ -141,6 +140,7 @@ export function WaterRipples() {
     }
 
     function resetPointer() {
+      pointerInside = false;
       lastPoint = undefined;
     }
 
