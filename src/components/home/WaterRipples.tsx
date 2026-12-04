@@ -4,6 +4,17 @@ import { useEffect, useRef } from "react";
 
 const FRAME_MS = 1000 / 30;
 
+// Each equation defines the spine of one ribbon in normalized screen space.
+const RIBBONS = [
+  { spine: (x: number) => .44 - .23 * Math.sin(6.1 * x + .27) + .047 * Math.sin(13 * x), twist: .1, tint: "32,117,180" },
+  { spine: (x: number) => .65 - .34 * Math.exp(-19 * (x - .40) ** 2) - .13 * x, twist: 1.6, tint: "55,158,202" },
+  { spine: (x: number) => .49 + .17 * Math.sin(8.6 * x + 2.75) + .04 * Math.cos(17 * x), twist: 2.7, tint: "66,163,218" },
+  { spine: (x: number) => .64 - .19 * Math.cos(6.3 * x - 1.18) - .15 * x ** 2, twist: 3.8, tint: "35,128,185" },
+  { spine: (x: number) => .46 + .30 * Math.tanh(2.5 * (x - .53)) + .11 * Math.sin(9 * x), twist: 4.5, tint: "52,143,207" },
+  { spine: (x: number) => .69 - .24 * Math.sin(Math.PI * (x + .13)) + .09 * Math.sin(14 * x - 1.2), twist: 5.5, tint: "80,175,220" },
+  { spine: (x: number) => .39 + .16 * Math.sin(10.5 * x ** 1.25 - .6) + .15 * x, twist: 6.3, tint: "38,129,172" },
+];
+
 export function WaterRipples() {
   const ref = useRef<HTMLCanvasElement>(null);
 
@@ -23,8 +34,7 @@ export function WaterRipples() {
     let pixels: ImageData;
     let frame = 0;
     let lastDraw = 0;
-    let lastDisturbance = -Infinity;
-    const animatedEquations = new Set<HTMLElement>();
+    let convergence = 0;
     let pointerX = 0, pointerY = 0, influence = 0;
     let pointerInside = false;
     let lastPoint: { x: number; y: number } | undefined;
@@ -61,7 +71,7 @@ export function WaterRipples() {
 
       colorContext!.putImageData(pixels, 0, 0);
       ctx!.drawImage(colorLayer, 0, 0, width, height);
-      moveEquations(now);
+      drawRibbons(now, radius, dark);
       if (reducedMotion.matches) return;
 
       // Advance the damped wave equation on a low-resolution height field.
@@ -78,28 +88,87 @@ export function WaterRipples() {
       [surface, previous] = [previous, surface];
     }
 
-    function moveEquations(now: number) {
-      if (reducedMotion.matches || now - lastDisturbance > 1800) {
-        for (const ink of animatedEquations) ink.removeAttribute("style");
-        animatedEquations.clear();
+    function drawRibbons(now: number, radius: number, dark: boolean) {
+      const hero = document.querySelector(".home-reveal");
+      const monogram = hero?.querySelector(".name-monogram");
+      if (!hero || !monogram) {
+        convergence = 0;
         return;
       }
 
-      for (const label of document.querySelectorAll<HTMLElement>(".home-equation")) {
-        const ink = label.firstElementChild as HTMLElement | null;
-        if (!ink) continue;
-        const rect = label.getBoundingClientRect();
-        const x = Math.min(columns - 2, Math.max(1, Math.round((rect.left + rect.width / 2) / width * (columns - 1))));
-        const y = Math.min(rows - 2, Math.max(1, Math.round((rect.top + rect.height / 2) / height * (rows - 1))));
-        const i = y * columns + x;
-        const dx = surface[i - 1] - surface[i + 1];
-        const dy = surface[i - columns] - surface[i + columns];
-        if (Math.abs(dx) + Math.abs(dy) < .012 && !animatedEquations.has(ink)) continue;
-        ink.style.setProperty("--wave-x", (Math.max(-3, Math.min(3, dx * 3.5))).toFixed(2) + "px");
-        ink.style.setProperty("--wave-y", (Math.max(-3, Math.min(3, dy * 3.5))).toFixed(2) + "px");
-        ink.style.setProperty("--wave-angle", (Math.max(-2, Math.min(2, dx * 2))).toFixed(2) + "deg");
-        animatedEquations.add(ink);
+      const open = hero.classList.contains("is-open");
+      const elapsed = Math.max(0, Math.min(64, now - lastDraw));
+      convergence = reducedMotion.matches
+        ? Number(open)
+        : Math.min(1, Math.max(0, convergence + (open ? 1 : -1) * elapsed / 760));
+      if (convergence >= 1) return;
+
+      const target = monogram.getBoundingClientRect();
+      const centerX = target.left + target.width / 2;
+      const centerY = target.top + target.height / 2;
+      const context = ctx!;
+      const steps = Math.max(100, Math.ceil(width / 9));
+      context.save();
+
+      for (const [index, ribbon] of RIBBONS.entries()) {
+        const delay = index * .035;
+        const t = Math.max(0, (convergence - delay) / (1 - delay));
+        const scale = (1 - t) ** 2;
+        const upper: [number, number][] = [];
+        const lower: [number, number][] = [];
+
+        for (let step = 0; step <= steps; step++) {
+          const x = step / steps;
+          const middle = ribbon.spine(x);
+          const cross = Math.sin(4.7 * x + ribbon.twist);
+          const spread = (.035 + .091 * Math.abs(cross)) * (.64 + .36 * Math.sin(Math.PI * x));
+          const waveX = x * (columns - 1);
+          const waveY = middle * (rows - 1);
+          const dx = (waveX - pointerX) / radius;
+          const dy = (waveY - pointerY) / radius;
+          const falloff = Math.max(0, 1 - dx * dx - dy * dy);
+          const bend = falloff * falloff * influence * radius;
+          const col = Math.min(columns - 2, Math.max(0, Math.floor(waveX)));
+          const row = Math.min(rows - 2, Math.max(0, Math.floor(waveY)));
+          const i = row * columns + col;
+          const tx = waveX - col, ty = waveY - row;
+          const wave = (surface[i] * (1 - tx) + surface[i + 1] * tx) * (1 - ty)
+            + (surface[i + columns] * (1 - tx) + surface[i + columns + 1] * tx) * ty;
+
+          const px = (waveX - dy * bend) / (columns - 1) * width;
+          const py = (waveY + dx * bend + wave * 1.65) / (rows - 1) * height;
+          const sx = centerX + (px - centerX) * scale;
+          const sy = centerY + (py - centerY) * scale;
+          upper.push([sx, sy - spread * height * scale * .58]);
+          lower.push([sx, sy + spread * height * scale]);
+        }
+
+        context.fillStyle = "rgb(" + ribbon.tint + ")";
+        context.strokeStyle = dark ? "rgb(" + ribbon.tint + ")" : "#005981";
+        context.globalAlpha = (dark ? .14 : .20) * (1 - t);
+        context.beginPath();
+        context.moveTo(...upper[0]);
+        for (const point of upper) context.lineTo(...point);
+        for (let i = lower.length - 1; i >= 0; i--) context.lineTo(...lower[i]);
+        context.closePath();
+        context.fill();
+
+        for (let line = 0; line <= 22; line++) {
+          const mix = line / 22;
+          context.globalAlpha = (line === 0 ? .46 : .065 + .07 * (1 - mix)) * (1 - t);
+          context.lineWidth = line === 0 ? 1.4 : .65;
+          context.beginPath();
+          for (let step = 0; step <= steps; step++) {
+            const [x, top] = upper[step];
+            const y = top + (lower[step][1] - top) * mix;
+            if (step === 0) context.moveTo(x, y);
+            else context.lineTo(x, y);
+          }
+          context.stroke();
+        }
       }
+
+      context.restore();
     }
 
     function tick(now: number) {
@@ -173,7 +242,6 @@ export function WaterRipples() {
         disturb(from.x + (x - from.x) * t, from.y + (y - from.y) * t, strength);
       }
       lastPoint = { x, y };
-      lastDisturbance = performance.now();
     }
 
     function resetPointer() {
@@ -197,7 +265,6 @@ export function WaterRipples() {
 
     return () => {
       cancelAnimationFrame(frame);
-      for (const ink of animatedEquations) ink.removeAttribute("style");
       resizeObserver.disconnect();
       themeObserver.disconnect();
       reducedMotion.removeEventListener("change", resize);
