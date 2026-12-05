@@ -34,7 +34,6 @@ export default async function ChatbotProjectPage({ params }: Props) {
           {project.appUrl ? (
             <>
               <a href={project.appUrl} target="_blank" rel="noopener noreferrer">Open {project.title} in a new tab</a>
-              <p>Owner sign-in is required. If sign-in does not load here, open the app in a new tab.</p>
               <iframe src={project.appUrl} title={project.title} referrerPolicy="strict-origin-when-cross-origin" />
             </>
           ) : (
