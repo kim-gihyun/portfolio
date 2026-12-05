@@ -43,7 +43,7 @@ function interpolate(a: Vec, b: Vec, t: number): Vec {
 }
 
 const cityPoints = places.map((place) => ({ place, point: vector(place.lon, place.lat) }));
-const routeNames = ["Seoul", "London", "Istanbul", "Seoul", "Hong Kong", "New York City", "Hong Kong"];
+const routeNames = ["Seoul", "London", "Seoul", "Istanbul", "Seoul", "Hong Kong"];
 const points = routeNames.map((name) => cityPoints.find(({ place }) => place.name === name)!.point);
 const legs = points.slice(1).map((end, index) =>
   Array.from({ length: STEPS + 1 }, (_, step) => interpolate(points[index], end, step / STEPS)),
@@ -62,7 +62,7 @@ const grid = [
   ...Array.from({ length: 5 }, (_, i) => Array.from({ length: 73 }, (_, j) => vector(j * 5, -60 + i * 30))),
 ];
 
-export function FlightGlobe({ place, tracking, focusCity }: { place: Place; tracking: boolean; focusCity: boolean }) {
+export function FlightGlobe({ place, tracking, focusCity, onArrival }: { place: Place; tracking: boolean; focusCity: boolean; onArrival: () => void }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const position = useRef(0);
 
@@ -77,14 +77,75 @@ export function FlightGlobe({ place, tracking, focusCity }: { place: Place; trac
     let visible = false;
     let width = 0;
     let height = 0;
-    let colors: string[] = [];
+    let lastDraw = -Infinity;
+    const sphere = document.createElement("canvas");
+    const sphereContext = sphere.getContext("2d")!;
+    let texture: ImageData | undefined;
+    let globe: ImageData | undefined;
+    let visiblePixels: { offset: number; x: number; y: number; z: number; light: number }[] = [];
+    const image = new Image();
+    image.onload = () => {
+      const source = document.createElement("canvas");
+      source.width = image.naturalWidth;
+      source.height = image.naturalHeight;
+      const sourceContext = source.getContext("2d")!;
+      sourceContext.drawImage(image, 0, 0);
+      texture = sourceContext.getImageData(0, 0, source.width, source.height);
+      sync();
+    };
+    image.src = "/assets/blue-marble.webp";
+    if (tracking && position.current >= legs.length) position.current = 0;
+
+    function drawEarth(cx: number, cy: number, radius: number, east: Vec, north: Vec, center: Vec) {
+      if (!texture) return;
+      const size = Math.max(2, Math.min(460, Math.ceil(radius * 2)));
+      if (sphere.width !== size || !globe) {
+        sphere.width = sphere.height = size;
+        globe = sphereContext.createImageData(size, size);
+        visiblePixels = [];
+        for (let row = 0; row < size; row++) {
+          for (let col = 0; col < size; col++) {
+            const x = (col + .5) * 2 / size - 1;
+            const y = 1 - (row + .5) * 2 / size;
+            if (x*x + y*y >= 1) continue;
+            const z = Math.sqrt(1 - x*x - y*y);
+            const light = .33 + .72 * Math.max(0, -.38*x + .36*y + .85*z);
+            visiblePixels.push({ offset: (row*size + col)*4, x, y, z, light });
+          }
+        }
+      }
+      const { data: source, width: sw, height: sh } = texture;
+      const pixels = globe.data;
+      for (const { offset, x, y, z, light } of visiblePixels) {
+        const px = east[0]*x + north[0]*y + center[0]*z;
+        const py = north[1]*y + center[1]*z;
+        const pz = east[2]*x + north[2]*y + center[2]*z;
+        const lon = Math.atan2(pz, px);
+        const lat = Math.asin(Math.max(-1, Math.min(1, py)));
+        const u = Math.floor((lon / (2*Math.PI) + .5)*sw) % sw;
+        const v = Math.min(sh - 1, Math.floor((.5 - lat/Math.PI)*sh));
+        const sample = (v*sw + u)*4;
+        const rim = (1-z)**4 * .32;
+        pixels[offset] = source[sample]*light + 45*rim;
+        pixels[offset+1] = source[sample+1]*light + 115*rim;
+        pixels[offset+2] = source[sample+2]*light + 190*rim;
+        pixels[offset+3] = Math.min(255, z*size*8);
+      }
+      sphereContext.putImageData(globe, 0, 0);
+      ctx.drawImage(sphere, cx-radius, cy-radius, radius*2, radius*2);
+    }
 
     function draw(time: number) {
+      if (tracking && !motion.matches && time - lastDraw < 32) {
+        frame = requestAnimationFrame(draw);
+        return;
+      }
+      lastDraw = time;
       if (tracking && !motion.matches && previous !== undefined) {
-        position.current = (position.current + Math.min(60, time - previous) / 5300) % legs.length;
+        position.current = Math.min(legs.length, position.current + Math.min(80, time - previous) / 5300);
       }
       previous = time;
-      const index = Math.floor(position.current);
+      const index = Math.min(legs.length - 1, Math.floor(position.current));
       const progress = position.current - index;
       const showPlane = !focusCity && !motion.matches;
       const plane = interpolate(points[index], points[index + 1], progress);
@@ -96,7 +157,7 @@ export function FlightGlobe({ place, tracking, focusCity }: { place: Place; trac
       const radius = Math.min(width, height) * .454;
       const cx = width / 2;
       const cy = height / 2;
-      const [surface, background, ink, line, accent] = colors;
+      const [surface, background, ink, line, accent] = ["#193248", "#060d19", "#e0edfa", "#34546d", "#79dbff"];
       const project = (point: Vec, lift = 1) => ({
         x: cx + radius * dot(point, east) * lift,
         y: cy - radius * dot(point, north) * lift,
@@ -130,11 +191,15 @@ export function FlightGlobe({ place, tracking, focusCity }: { place: Place; trac
       ctx.stroke();
       ctx.save();
       ctx.clip();
-      ctx.globalAlpha = .75;
-      stroke(grid);
-      ctx.strokeStyle = ink;
-      ctx.globalAlpha = .45;
-      stroke(shores);
+      if (texture) {
+        drawEarth(cx, cy, radius, east, north, center);
+      } else {
+        ctx.globalAlpha = .75;
+        stroke(grid);
+        ctx.strokeStyle = ink;
+        ctx.globalAlpha = .45;
+        stroke(shores);
+      }
       ctx.strokeStyle = accent;
       ctx.globalAlpha = .75;
       ctx.lineWidth = 1.25;
@@ -180,26 +245,22 @@ export function FlightGlobe({ place, tracking, focusCity }: { place: Place; trac
         ctx.fill();
         ctx.restore();
       }
-      if (tracking && !motion.matches && visible && !document.hidden) frame = requestAnimationFrame(draw);
+      if (tracking && position.current >= legs.length) onArrival();
+      else if (tracking && !motion.matches && visible && !document.hidden) frame = requestAnimationFrame(draw);
     }
 
     function sync() {
       cancelAnimationFrame(frame);
       previous = undefined;
+      lastDraw = -Infinity;
       if (width && height) draw(performance.now());
-    }
-
-    function theme() {
-      const styles = getComputedStyle(canvas!);
-      colors = ["--surface", "--bg-2", "--ink", "--line", "--accent-ink"].map((name) => styles.getPropertyValue(name).trim());
-      sync();
     }
 
     const layout = new ResizeObserver(() => {
       const bounds = canvas.getBoundingClientRect();
       width = bounds.width;
       height = bounds.height;
-      const dpr = Math.min(window.devicePixelRatio, 2);
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
       canvas.width = Math.round(width * dpr);
       canvas.height = Math.round(height * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -209,22 +270,19 @@ export function FlightGlobe({ place, tracking, focusCity }: { place: Place; trac
       visible = entry.isIntersecting;
       sync();
     });
-    const themeObserver = new MutationObserver(theme);
     layout.observe(canvas);
     visibility.observe(canvas);
-    themeObserver.observe(document.documentElement, { attributeFilter: ["data-theme"] });
     motion.addEventListener("change", sync);
     document.addEventListener("visibilitychange", sync);
-    theme();
     return () => {
       cancelAnimationFrame(frame);
       layout.disconnect();
       visibility.disconnect();
-      themeObserver.disconnect();
+      image.onload = null;
       motion.removeEventListener("change", sync);
       document.removeEventListener("visibilitychange", sync);
     };
-  }, [place, tracking, focusCity]);
+  }, [place, tracking, focusCity, onArrival]);
 
-  return <canvas ref={canvasRef} className="flight-globe" role="img" aria-label="Rotating globe with illustrated travel routes. Use the city list to focus a stop." />;
+  return <canvas ref={canvasRef} className="flight-globe" role="img" aria-label="Satellite globe showing Seoul, London, Seoul, Istanbul, Seoul, and Hong Kong. Use the city list to focus a stop." />;
 }

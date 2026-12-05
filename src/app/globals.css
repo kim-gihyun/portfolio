@@ -1643,3 +1643,6 @@ html:not(.js) .preloader { display: none; }
 [data-planets3d="true"] .planet-canvas { visibility: visible; }
 .research-planet-section .pf-main { grid-template-columns: minmax(0, 1fr); }
 .research-planet-section .pf-stage-wrap { position: relative; top: auto; }
+
+.map-imagery-credit { display: block; text-align: right; color: var(--muted); font-size: .74rem; margin-bottom: .6rem; }
+.map-imagery-credit:hover { color: var(--accent-ink); }

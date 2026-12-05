@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { FlightGlobe } from "./FlightGlobe";
 import { places, travelStats, type Place } from "@/lib/data/travel";
@@ -13,6 +13,8 @@ export function JourneyMap() {
   const [tracking, setTracking] = useState(true);
   const [focusCity, setFocusCity] = useState(false);
 
+  const finishFlight = useCallback(() => { setShown(home); setTracking(false); }, []);
+
   return (
     <div className="journey">
       <div className="journey-map">
@@ -22,7 +24,8 @@ export function JourneyMap() {
             {tracking ? "Pause tracking" : "Follow plane"}
           </button>
         </div>
-        <FlightGlobe place={shown} tracking={tracking} focusCity={focusCity} />
+        <FlightGlobe place={shown} tracking={tracking} focusCity={focusCity} onArrival={finishFlight} />
+        <a className="map-imagery-credit" href="https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography-bathymetry/">NASA Blue Marble imagery</a>
         <ul className="map-legend readout">
           <li><i className="lg-dot lg-now" /> now</li>
           <li><i className="lg-dot lg-lived" /> lived</li>
