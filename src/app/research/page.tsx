@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { LaidlawResearch } from "@/components/portfolio/PortfolioSections";
+import { PortfolioExplorer } from "@/components/portfolio/PortfolioExplorer";
 import { getAllPosts } from "@/lib/posts";
 import { pageOg } from "@/lib/og";
 
@@ -23,7 +24,8 @@ export default function ResearchPage() {
       <section id="shin-group" className="research-planet-section">
         <h2>Shin Group</h2>
         <p>Triboelectric nanogenerators, materials testing, and wearable sensing at HKU.</p>
-        <Link className="ulink" href="/portfolio/#shin-group">View Shin Group projects</Link>
+        <h3>CAD models</h3>
+        <PortfolioExplorer group="shin-group" />
         <h3>Lab notes</h3>
         <ul className="log-list">
           {getAllPosts().map(post => (

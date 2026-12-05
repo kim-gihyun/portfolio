@@ -23,7 +23,7 @@ export function HomeHero() {
 
   useEffect(() => () => animation.current?.cancel(), []);
 
-  function enterStar(event: MouseEvent<HTMLAnchorElement>, href: string, color: string) {
+  function enterStar(event: MouseEvent<HTMLAnchorElement>, href: string) {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey
       || event.shiftKey || event.altKey || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const overlay = flight.current;
@@ -39,21 +39,18 @@ export function HomeHero() {
     const y = bounds.top + bounds.height / 2;
     const dx = window.innerWidth / 2 - x;
     const dy = window.innerHeight / 2 - y;
+    const duration = 1080;
     scene.style.transformOrigin = `${x - sceneBounds.left}px ${y - sceneBounds.top}px`;
     scene.classList.add("planet-flight-active");
-    overlay.style.setProperty("--landing-color", color);
     overlay.animate([
       { opacity: 0 },
-      { opacity: 0, offset: .58 },
-      { opacity: .72, offset: .86 },
+      { opacity: 0, offset: .55, easing: "ease-in-out" },
       { opacity: 1 },
-    ], { duration: 1080, fill: "forwards" });
+    ], { duration, fill: "forwards" });
     const motion = scene.animate([
-      { transform: "translate3d(0,0,0) scale(1)", easing: "cubic-bezier(.35,0,.2,1)" },
-      { transform: `translate3d(${dx}px,${dy}px,0) scale(2.4)`, offset: .46, easing: "cubic-bezier(.42,0,.72,.6)" },
-      { transform: `translate3d(${dx}px,${dy}px,0) scale(16)`, offset: .85, easing: "ease-out" },
-      { transform: `translate3d(${dx}px,${dy - 38}px,0) scale(24)` },
-    ], { duration: 1080, fill: "forwards" });
+      { transform: "translate3d(0,0,0) scale(1)" },
+      { transform: `translate3d(${dx}px,${dy}px,0) scale(24)` },
+    ], { duration, easing: "cubic-bezier(.52,.04,.69,.97)", fill: "forwards" });
     animation.current = motion;
     void motion.finished.then(() => router.push(href), () => {});
   }
@@ -68,7 +65,7 @@ export function HomeHero() {
       <nav className="planet-nav" aria-label="Explore the portfolio">
         {planets.map(({ name, href, color, preview }, index) => (
           <Link key={href} href={href} className="planet-link" aria-label={name}
-            onClick={event => enterStar(event, href, color)}
+            onClick={event => enterStar(event, href)}
             style={{ "--planet": color, "--order": index } as CSSProperties}>
             <span className="planet-art" aria-hidden="true">
               <span className="planet-sphere" />

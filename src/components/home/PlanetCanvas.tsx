@@ -37,7 +37,8 @@ void main() {
   if (radius > 1.0) {
     float facing = smoothstep(-.28,.78,dot(plane/radius,normalize(light.xy)));
     float halo = exp(-13.0*(radius-1.0))*(1.0-smoothstep(1.09,1.23,radius));
-    gl_FragColor = vec4(tint,halo*facing*(.27+.21*energy));
+    float alpha = halo*facing*(.27+.21*energy);
+    gl_FragColor = vec4(tint*alpha,alpha);
     return;
   }
   vec3 normal = vec3(plane,sqrt(max(0.0,1.0-radius*radius)));
@@ -71,7 +72,8 @@ void main() {
   float atmosphere = pow(1.0-normal.z,3.2)*smoothstep(-.22,.72,incidence);
   vec3 lit = mix(base*vec3(.17,.20,.26),base*vec3(1.10,1.07,1.03),day);
   lit += tint*atmosphere*(.34+.25*energy);
-  gl_FragColor = vec4(lit,1.0-smoothstep(.969,1.0,radius));
+  float alpha = 1.0-smoothstep(.969,1.0,radius);
+  gl_FragColor = vec4(lit*alpha,alpha);
 }`;
 
 export function PlanetCanvas({ colors }: { colors: readonly string[] }) {
@@ -81,7 +83,7 @@ export function PlanetCanvas({ colors }: { colors: readonly string[] }) {
     const canvas = ref.current;
     const scene = canvas?.closest<HTMLElement>(".planet-home");
     const title = scene?.querySelector("h1");
-    const gl = canvas?.getContext("webgl", { alpha: true, premultipliedAlpha: false, preserveDrawingBuffer: true });
+    const gl = canvas?.getContext("webgl", { alpha: true, premultipliedAlpha: true, preserveDrawingBuffer: true });
     if (!canvas || !scene || !title || !gl) return;
     const links = Array.from(scene.querySelectorAll(".planet-link"));
     const markers = links.map(link => link.querySelector(".planet-sphere")!);
@@ -104,6 +106,7 @@ export function PlanetCanvas({ colors }: { colors: readonly string[] }) {
       return;
     }
     gl.useProgram(program);
+    gl.clearColor(0, 0, 0, 0);
     const buffer = gl.createBuffer();
     gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1,1,-1,-1,1,1,1]), gl.STATIC_DRAW);
