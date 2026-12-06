@@ -32,6 +32,8 @@ export function WaterRipples() {
     let enteredAt: number | undefined;
     let centerX = 0;
     let centerY = 0;
+    let skyX = 0; // sky-dome radii (px); desktop unchanged, portrait stretched to the far corner
+    let skyY = 0;
     let stars: { x: number; y: number; radius: number; brightness: number }[] = [];
 
     function render() {
@@ -61,8 +63,8 @@ export function WaterRipples() {
         const sin = Math.sin(orbit);
         const depth = 1 + (star.x * sin + star.y * cos) * .19;
         const spread = .57 + arrival * .43;
-        const baseX = centerX + (star.x * cos - star.y * sin) * width * .55 * spread;
-        const baseY = centerY + (star.x * sin + star.y * cos) * Math.min(height * .52, width * .51) * spread;
+        const baseX = centerX + (star.x * cos - star.y * sin) * skyX * spread;
+        const baseY = centerY + (star.x * sin + star.y * cos) * skyY * spread;
         const dx = baseX - lensX;
         const dy = baseY - lensY;
         const distance = Math.hypot(dx, dy);
@@ -112,7 +114,11 @@ export function WaterRipples() {
       const name = document.querySelector(".name-trigger")?.getBoundingClientRect();
       centerX = name ? name.left + name.width / 2 - bounds.left : width / 2;
       centerY = name ? name.top + name.height / 2 - bounds.top : height / 2;
-      const glow = background.createRadialGradient(centerX, centerY, 0, centerX, centerY, width * .56);
+      // On a portrait phone the dome was a ~200px disc floating in black: reach the farthest corner
+      const portrait = height > width;
+      skyX = portrait ? Math.max(width * .55, Math.max(centerX, width - centerX) * 1.42) : width * .55;
+      skyY = portrait ? Math.max(centerY, height - centerY) * 1.42 : Math.min(height * .52, width * .51);
+      const glow = background.createRadialGradient(centerX, centerY, 0, centerX, centerY, Math.max(width * .56, skyY * .7));
       glow.addColorStop(0, dark ? "#0b1d38" : "#ffffff");
       glow.addColorStop(.5, dark ? "#040b17" : "#eef5ff");
       glow.addColorStop(1, dark ? "#000000" : "#e1eaf7");

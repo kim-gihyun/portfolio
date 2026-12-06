@@ -3,17 +3,20 @@
 import Link from "next/link";
 import { useEffect, useRef, type CSSProperties, type MouseEvent } from "react";
 import { useRouter } from "next/navigation";
-import { PlanetCanvas } from "./PlanetCanvas";
+import { PlanetCanvas, type PlanetSpec } from "./PlanetCanvas";
 
+// The orbit: Earth and Saturn wear real surface maps (Solar System Scope, CC BY 4.0, from NASA
+// imagery); the black hole, galaxy and pulsar are drawn in the shader. The colour drives the glow
+// and the hover accent; `air` is how strongly a planet's atmosphere rim shows.
 const planets = [
-  { name: "About me", href: "/about/", color: "#82baff", preview: "Background · HKU" },
-  { name: "CV", href: "/cv/", color: "#b4a5ea", preview: "Education · Experience" },
-  { name: "Projects", href: "/portfolio/", color: "#ffd09a", preview: "CAD · Robotics" },
-  { name: "Miscellaneous", href: "/personal/", color: "#82c7b9", preview: "Travel · Keyboards · Music" },
-  { name: "Research", href: "/research/", color: "#79c8ea", preview: "Laidlaw · TENGs · C-TPU" },
-];
+  { name: "About me", href: "/about/", color: "#a9c4ff", kind: "galaxy", preview: "Background · HKU" },
+  { name: "CV", href: "/cv/", color: "#82baff", kind: "planet", map: "/assets/planets/earth.jpg", air: 1, preview: "Education · Experience" },
+  { name: "Projects", href: "/portfolio/", color: "#ffc98a", kind: "blackhole", preview: "CAD · Robotics" },
+  { name: "Miscellaneous", href: "/personal/", color: "#e8d3a2", kind: "ringed", map: "/assets/planets/saturn.jpg", air: .4, preview: "Travel · Keyboards · Music" },
+  { name: "Research", href: "/research/", color: "#8fd8ff", kind: "pulsar", preview: "Laidlaw · TENGs · C-TPU" },
+] as const;
 
-const colors = planets.map(planet => planet.color);
+const planetSpecs: PlanetSpec[] = planets.map(p => ({ color: p.color, kind: p.kind, map: "map" in p ? p.map : undefined, air: "air" in p ? p.air : undefined }));
 
 export function HomeHero() {
   const router = useRouter();
@@ -77,7 +80,7 @@ export function HomeHero() {
           </Link>
         ))}
       </nav>
-      <PlanetCanvas colors={colors} />
+      <PlanetCanvas planets={planetSpecs} />
     </section>
     <div className="star-flight" ref={flight} aria-hidden="true" />
     </>

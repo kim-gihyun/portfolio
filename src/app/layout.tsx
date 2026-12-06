@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Geist, Geist_Mono, Newsreader } from "next/font/google";
 import Script from "next/script";
 import "./globals.css";
 import { SmoothScroll } from "@/components/providers/SmoothScroll";
@@ -12,6 +12,15 @@ import { GkBackdrop } from "@/components/chrome/GkBackdrop";
 import { Analytics } from "@/components/chrome/Analytics";
 
 const geistSans = Geist({subsets: ["latin"], variable: "--font-sans-geist", display: "swap"});
+
+// Academic serif for headings and body: a real web serif (optical sizing) instead of the OS Times fallback
+const newsreader = Newsreader({
+  subsets: ["latin"],
+  variable: "--font-serif-news",
+  style: ["normal", "italic"],
+  axes: ["opsz"],
+  display: "swap",
+});
 
 const geistMono = Geist_Mono({
   subsets: ["latin"],
@@ -53,7 +62,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
     <html
       lang="en"
       data-theme="dark"
-      className={`${geistSans.variable} ${geistMono.variable}`}
+      className={`${geistSans.variable} ${geistMono.variable} ${newsreader.variable}`}
       suppressHydrationWarning
     >
       <head>

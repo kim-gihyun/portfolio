@@ -65,9 +65,10 @@
   --color-accent-ink: var(--accent-ink);
   --color-accent-2: var(--accent-2);
 
-  --font-display: "Times New Roman", Times, "Liberation Serif", serif;
-  --font-sans: "Times New Roman", Times, "Liberation Serif", serif; /* body reads as serif — academic */
-  --font-ui: "Times New Roman", Times, "Liberation Serif", serif;
+  --font-display: var(--font-serif-news), "Times New Roman", Times, serif;
+  --font-sans: var(--font-serif-news), "Times New Roman", Times, serif; /* body reads as serif — academic */
+  --font-serif: var(--font-display);
+  --font-ui: var(--font-sans-geist), system-ui, sans-serif; /* nav, buttons, labels: crisp at small sizes */
   --font-mono: var(--font-mono-geist), ui-monospace, "SFMono-Regular", monospace;
 
   /* fluid type scale (1.25 ratio, clamps cap at ~6rem per house rules) */
@@ -1274,7 +1275,7 @@ body:has(#main > .home-reveal) > .footer { display: none; }
 html:not(.js) .preloader { display: none; }
 
 /* Personal engineering identity: Times typography, blue drafting field, living map. */
-:root{--font-serif:"Times New Roman",Times,"Liberation Serif",serif}
+:root{--font-serif:var(--font-display)}
 .home-name{font-family:var(--font-display);font-weight:400;font-size:clamp(4.5rem,9vw,6rem);letter-spacing:-.035em;line-height:.94}
 .home-accent{font-style:italic;color:var(--accent-ink)}
 .home-tagline{font-family:var(--font-display);font-size:clamp(1.2rem,2vw,1.5rem);max-width:29ch;color:var(--ink-2);line-height:1.4;margin-top:1.6rem}
@@ -1646,3 +1647,52 @@ html:not(.js) .preloader { display: none; }
 
 .map-imagery-credit { display: block; text-align: right; color: var(--muted); font-size: .74rem; margin-bottom: .6rem; }
 .map-imagery-credit:hover { color: var(--accent-ink); }
+
+/* ===========================================================================
+   Design pass (Dec 2026): taste-skill + Emil Kowalski polish.
+   Typography in UI controls, an underline that draws, press feedback, 44px taps.
+   =========================================================================== */
+h1, h2, h3, .page-title, .section-title { text-wrap: balance; }
+p, li { text-wrap: pretty; }
+
+/* project / research tabs read as UI, not body copy; lift kept to 2px */
+.portfolio-tabs a { font-family: var(--font-ui); font-size: .95rem; font-weight: 500; letter-spacing: -.005em; }
+.portfolio-tabs a:hover { transform: translateY(-2px); }
+
+/* nav: an underline that draws in from the left on hover, rests under the active page */
+.nav-link { position: relative; }
+.nav-link::after {
+  content: ""; position: absolute; left: .68rem; right: .68rem; bottom: .3rem; height: 1.5px;
+  background: var(--accent-ink); border-radius: 1px;
+  transform: scaleX(0); transform-origin: left; transition: transform .28s cubic-bezier(.2, .8, .2, 1);
+}
+.nav-link:hover::after, .nav-link:focus-visible::after, .nav-link.is-active::after { transform: scaleX(1); }
+
+/* press feedback: everything clickable gives under the finger (Emil: scale .97, fast) */
+.btn, .pf-filter, .nav-burger, .cv-entry-link, .name-trigger, .footer-links a {
+  transition-property: transform, color, background-color, border-color, box-shadow, opacity;
+  transition-duration: .16s; transition-timing-function: cubic-bezier(.2, .8, .2, 1);
+}
+.btn:active, .pf-filter:active, .nav-burger:active, .cv-entry-link:active { transform: scale(.97); }
+
+/* CV: the page-header rule already separates the first group, so it needs no border of its own */
+.cv-groups > .cv-group:first-child { border-top: 0; }
+
+/* a "hover" instruction means nothing on a touch screen */
+@media (hover: none) { .hover-hint { display: none; } }
+
+/* home: the name a step smaller, so the planets around it carry more of the screen */
+.planet-intro h1 { font-size: clamp(2.6rem, 7vw, 5rem); }
+@media (min-width: 761px) { .planet-intro h1 { font-size: clamp(2.8rem, 4.7vw, 4.3rem); } }
+
+/* phone: the menu button meets the 44px tap target */
+@media (max-width: 900px) {
+  .nav-burger { width: 44px; height: 44px; }
+  .nav-burger span:first-child { top: 19px; }   /* keep the 6px line gap so the X still meets */
+  .nav-burger span:last-child { bottom: 19px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nav-link::after { transition: none; }
+  .btn:active, .pf-filter:active, .nav-burger:active, .cv-entry-link:active { transform: none; }
+}

@@ -28,7 +28,7 @@ export default function PersonalPage() {
       <section className="section shell">
         <div className="section-head">
           <h2 className="section-title">Travel</h2>
-          <span className="section-note readout">hover a pin</span>
+          <span className="section-note readout hover-hint">hover a pin</span>
         </div>
         <JourneyMap />
       </section>
