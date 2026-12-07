@@ -83,13 +83,20 @@ vec4 ringed(vec2 p) {
   float rr = length(vec2(t.x,t.y/.27))/body;          // ring radius, in planet radii
   float band = smoothstep(1.24,1.30,rr)*(1.0-smoothstep(2.22,2.30,rr));
   float cassini = 1.0-.88*exp(-pow((rr-1.93)/.04,2.0));
-  float grain = .55+.45*fbm(vec2(rr*26.0,.7));
+  float ringAngle = atan(t.y/.27,t.x);
+  float grain = .3+.7*fbm(vec2(rr*26.0,ringAngle*3.0-time*.95)); // clumps orbit the planet
   vec3 col = mix(vec3(.56,.49,.38),vec3(.95,.88,.72),fbm(vec2(rr*8.0,1.3)));
   float lit = .55+.45*smoothstep(-1.0,1.0,dot(normalize(t),light.xy));
   float ra = band*cassini*grain*.85;
   vec4 ring = vec4(col*lit*ra,ra);
   // the near half of the rings crosses in front of the planet, the far half goes behind it
-  return t.y < 0.0 ? over(ring,planet) : over(planet,ring);
+  vec4 system = t.y < 0.0 ? over(ring,planet) : over(planet,ring);
+  // a small moon on a tilted orbit: in front of everything on the near side, behind on the far side
+  vec2 mt = vec2(cos(time*.7),sin(time*.7)*.27)*body*2.55;
+  float ma = 1.0-smoothstep(.045,.062,length(t-mt));
+  vec3 mc = vec3(.84,.8,.72)*(.35+.65*smoothstep(-1.0,1.0,dot(normalize(t-mt+1e-4),light.xy)));
+  vec4 moon = vec4(mc*ma,ma);
+  return mt.y < 0.0 ? over(moon,system) : over(system,moon);
 }
 
 vec4 blackhole(vec2 p) {
@@ -99,7 +106,7 @@ vec4 blackhole(vec2 p) {
   vec3 warm = mix(tint,vec3(1.0,.66,.32),.35);
   // the far side of the disc, bent up over the top and under the shadow by gravity
   float ang = atan(p.y,p.x);
-  float swirl = fbm(vec2(ang*3.0+spin*2.2,r*6.0));
+  float swirl = fbm(vec2(ang*3.0+time*.9+spin,r*6.0-time*.3));
   float halo = exp(-pow((r-.52)/.13,2.0))*(.5+.5*smoothstep(-.3,.9,p.y/max(r,1e-3)))*(.55+.45*swirl);
   float photon = exp(-pow((r-rh*1.13)/.016,2.0))*1.5;
   float horizon = smoothstep(rh,rh*1.04,r);
@@ -109,12 +116,14 @@ vec4 blackhole(vec2 p) {
   float dr = length(vec2(p.x,ty));
   float disc = smoothstep(.42,.56,dr)*(1.0-smoothstep(1.2,1.5,dr));
   float doppler = 1.0+.7*clamp(-p.x/max(dr,.1),-1.0,1.0);
-  float streak = .55+.45*fbm(vec2(atan(ty,p.x)*4.0-spin*3.0,dr*9.0));
-  float di = disc*doppler*streak*exp(-(dr-.5)*1.6)*(1.0+.35*energy);
+  float phi = atan(ty,p.x);
+  float streak = .3+.7*fbm(vec2(phi*4.0-time*1.7-spin*2.0,dr*9.0)); // the disc visibly swirls
+  float hotspot = pow(.5+.5*cos(phi-time*2.2),10.0)*1.6;              // a bright clump orbiting the hole
+  float di = disc*doppler*(streak+hotspot)*exp(-(dr-.5)*1.6)*(1.0+.35*energy);
   float front = p.y < 0.0 ? 1.0 : horizon;
   vec3 dc = mix(warm,hot,smoothstep(0.0,1.2,di))*di*front;
   vec4 col = over(vec4(dc,clamp(di,0.0,1.0)*front),back);
-  float glow = exp(-r*3.2)*.22*(1.0+.5*energy);
+  float glow = exp(-r*3.2)*(.2+.05*sin(time*1.3))*(1.0+.5*energy);
   return over(col,vec4(warm*glow,glow*.5));
 }
 
@@ -123,9 +132,9 @@ vec4 galaxy(vec2 p) {
   vec2 t = vec2(ca*p.x-sa*p.y, sa*p.x+ca*p.y);
   vec2 g = vec2(t.x,t.y/.5)*.74;                      // tilted disc, drawn larger than a planet
   float rr = length(g);
-  float th = atan(g.y,g.x)+spin*.6;
+  float th = atan(g.y,g.x)+time*.2+spin*.6; // the arms wheel round
   float arms = pow(.5+.5*cos(2.0*(th-2.6*log(rr+.05))),2.2);
-  float clump = fbm(g*7.0+vec2(spin*.3));
+  float clump = fbm(g*7.0+vec2(time*.05+spin*.3));
   float disk = exp(-rr*2.1);
   float dust = smoothstep(.45,.75,fbm(g*5.0-1.3))*arms*.55;
   float core = exp(-rr*rr*28.0)*1.3+exp(-rr*rr*6.0)*.35;
@@ -143,17 +152,18 @@ vec4 galaxy(vec2 p) {
 // and the white dwarf that blew it off sitting in the middle
 vec4 nebula(vec2 p) {
   float r = length(p);
-  float fil = fbm(p*3.2+vec2(spin*.15,-spin*.1));
-  float fil2 = fbm(p*7.0-vec2(spin*.1));
-  float shell = exp(-pow((r-.6)/(.17+.05*fil),2.0));
+  float fil = fbm(p*3.2+vec2(time*.12+spin*.15,-time*.08));
+  float fil2 = fbm(p*7.0-vec2(time*.18,spin*.1));
+  float breathe = .025*sin(time*.9);
+  float shell = exp(-pow((r-.6-breathe)/(.17+.05*fil),2.0)); // the shell slowly breathes
   float inner = exp(-r*r*5.0)*.5;
-  float rim = exp(-pow((r-.8)/.1,2.0))*(.45+.65*fil2);
+  float rim = exp(-pow((r-.8-breathe*1.4)/.1,2.0))*(.45+.65*fil2);
   float halo = exp(-pow((r-1.04)/.2,2.0))*.2*fil;
   vec3 teal = vec3(.33,.84,.95), gold = vec3(.96,.86,.58), red = vec3(.95,.34,.4);
   vec3 c = teal*inner*(.6+.6*fil)
          + mix(teal,gold,smoothstep(.45,.75,r))*shell*(.55+.75*fil)
          + red*rim*.95 + red*halo
-         + vec3(.92,.96,1.0)*exp(-r*r*900.0)*2.0;
+         + vec3(.92,.96,1.0)*exp(-r*r*900.0)*(1.7+.5*sin(time*3.1)); // the white dwarf twinkles
   c *= (1.0+.4*energy)*(1.0-smoothstep(1.12,1.38,r));
   float a = clamp(max(c.r,max(c.g,c.b)),0.0,1.0);
   return vec4(c,a);

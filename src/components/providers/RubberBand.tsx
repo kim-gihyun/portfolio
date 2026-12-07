@@ -60,6 +60,7 @@ export function RubberBand() {
 
     // feed a movement (+ = content moves down); returns true when the band owns it
     const feed = (delta: number) => {
+      if (root.classList.contains("is-reading")) return false; // a reading view is open over the page
       const intoTop = atTop() && delta > 0;
       const intoBottom = atBottom() && delta < 0;
       if (pull === 0 && !intoTop && !intoBottom) return false;
