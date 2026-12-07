@@ -5,7 +5,7 @@ import { useEffect, useRef } from "react";
 /* The home "orbit": each link is a real object.
    - planet / ringed: an equirectangular surface map (Solar System Scope, CC BY 4.0,
      from NASA imagery) wrapped on a sphere and lit from the name; Saturn adds rings.
-   - blackhole, galaxy, pulsar: drawn procedurally, self-luminous.
+   - blackhole, galaxy, nebula: drawn procedurally, self-luminous.
    One quad per object; `extent` is the quad's half-size in units of the marker radius. */
 
 const vertexSource = `
@@ -29,6 +29,7 @@ uniform float kind;
 uniform float extent;
 uniform float body;
 uniform float time;
+uniform float fade;
 const float PI = 3.14159265;
 
 float hash(vec2 p) { return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
@@ -138,27 +139,22 @@ vec4 galaxy(vec2 p) {
   return vec4(c,a);
 }
 
-vec4 pulsar(vec2 p) {
+// a planetary nebula (the Ring Nebula): oxygen-teal core, glowing shell, hydrogen-red rim,
+// and the white dwarf that blew it off sitting in the middle
+vec4 nebula(vec2 p) {
   float r = length(p);
-  float sweep = spin*2.4+.4;
-  vec2 dir = vec2(cos(sweep),sin(sweep));
-  float along = dot(p,dir);
-  float perp = dot(p,vec2(-dir.y,dir.x));
-  float spread = .03+abs(along)*.15;
-  float beam = exp(-perp*perp/(spread*spread))*exp(-abs(along)*1.05)*smoothstep(0.0,.1,abs(along));
-  float pulse = .8+.2*sin(time*9.0);
-  float core = exp(-r*r*140.0)*2.2*pulse+exp(-r*r*14.0)*.42;
-  // dipole field lines: r = k sin^2(theta), theta measured from the beam axis
-  float sn = length(vec2(perp,0.0))/max(r,1e-4);
-  float s2 = sn*sn;
-  float loops = 0.0;
-  for (int i = 0; i < 3; i++) {
-    float k = .35+.28*float(i);
-    loops += exp(-pow((r-k*s2)/.011,2.0))*.22;
-  }
-  loops *= smoothstep(0.0,.08,r);
-  vec3 c = vec3(.86,.95,1.0)*core+tint*beam*1.5*(1.0+.4*energy)+tint*loops*.8;
-  c *= 1.0-smoothstep(1.4,1.75,r);
+  float fil = fbm(p*3.2+vec2(spin*.15,-spin*.1));
+  float fil2 = fbm(p*7.0-vec2(spin*.1));
+  float shell = exp(-pow((r-.6)/(.17+.05*fil),2.0));
+  float inner = exp(-r*r*5.0)*.5;
+  float rim = exp(-pow((r-.8)/.1,2.0))*(.45+.65*fil2);
+  float halo = exp(-pow((r-1.04)/.2,2.0))*.2*fil;
+  vec3 teal = vec3(.33,.84,.95), gold = vec3(.96,.86,.58), red = vec3(.95,.34,.4);
+  vec3 c = teal*inner*(.6+.6*fil)
+         + mix(teal,gold,smoothstep(.45,.75,r))*shell*(.55+.75*fil)
+         + red*rim*.95 + red*halo
+         + vec3(.92,.96,1.0)*exp(-r*r*900.0)*2.0;
+  c *= (1.0+.4*energy)*(1.0-smoothstep(1.12,1.38,r));
   float a = clamp(max(c.r,max(c.g,c.b)),0.0,1.0);
   return vec4(c,a);
 }
@@ -169,14 +165,22 @@ void main() {
   else if (kind < 1.5) gl_FragColor = ringed(p);
   else if (kind < 2.5) gl_FragColor = blackhole(p);
   else if (kind < 3.5) gl_FragColor = galaxy(p);
-  else gl_FragColor = pulsar(p);
+  else gl_FragColor = nebula(p);
+  gl_FragColor *= fade;
 }`;
 
-export type CosmicKind = "planet" | "ringed" | "blackhole" | "galaxy" | "pulsar";
+export type CosmicKind = "planet" | "ringed" | "blackhole" | "galaxy" | "nebula";
 export type PlanetSpec = { color: string; kind: CosmicKind; map?: string; air?: number };
 
-const KIND_ID: Record<CosmicKind, number> = { planet: 0, ringed: 1, blackhole: 2, galaxy: 3, pulsar: 4 };
-const EXTENT: Record<CosmicKind, number> = { planet: 1.24, ringed: 1.65, blackhole: 1.7, galaxy: 1.6, pulsar: 1.8 };
+const KIND_ID: Record<CosmicKind, number> = { planet: 0, ringed: 1, blackhole: 2, galaxy: 3, nebula: 4 };
+const EXTENT: Record<CosmicKind, number> = { planet: 1.24, ringed: 1.65, blackhole: 1.7, galaxy: 1.6, nebula: 1.5 };
+
+/* Selecting an object dives into it: the chosen one glides to the centre and grows until it
+   fills the screen (re-rendered sharp at every size), the others fall away and fade. */
+export const FLIGHT_MS = 1400;
+const easeInQuart = (t: number) => t * t * t * t;
+const easeInOutCubic = (t: number) => (t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+const easeOutCubic = (t: number) => 1 - Math.pow(1 - t, 3);
 
 export function PlanetCanvas({ planets }: { planets: readonly PlanetSpec[] }) {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -218,7 +222,7 @@ export function PlanetCanvas({ planets }: { planets: readonly PlanetSpec[] }) {
     gl.enableVertexAttribArray(point);
     gl.vertexAttribPointer(point, 2, gl.FLOAT, false, 0, 0);
     const uniforms = Object.fromEntries(
-      ["map","tint","light","spin","energy","air","kind","extent","body","time"].map(key => [key, gl.getUniformLocation(program,key)]),
+      ["map","tint","light","spin","energy","air","kind","extent","body","time","fade"].map(key => [key, gl.getUniformLocation(program,key)]),
     );
     gl.uniform1i(uniforms.map, 0);
     gl.activeTexture(gl.TEXTURE0);
@@ -233,7 +237,6 @@ export function PlanetCanvas({ planets }: { planets: readonly PlanetSpec[] }) {
     let disposed = false;
 
     function draw(now: number) {
-      if (scene!.classList.contains("planet-flight-active")) return;
       const delta = last ? Math.min(.12,(now-last)/1000) : 0;
       last = now;
       const bounds = canvas!.getBoundingClientRect();
@@ -241,20 +244,41 @@ export function PlanetCanvas({ planets }: { planets: readonly PlanetSpec[] }) {
       const ratio = canvas!.width / Math.max(1,bounds.width);
       gl!.clear(gl!.COLOR_BUFFER_BIT);
       gl!.uniform1f(uniforms.time, reduced.matches ? 0 : now/1000);
+      const flightIndex = scene!.dataset.flightIndex;
+      const flying = flightIndex !== undefined;
+      const chosen = flying ? Number(flightIndex) : -1;
+      const u = flying ? Math.min(1,(now-Number(scene!.dataset.flightStart))/FLIGHT_MS) : 0;
+      const cx = bounds.left+bounds.width/2;
+      const cy = bounds.top+bounds.height/2;
       markers.forEach((marker,i) => {
         const spec = planets[i];
         if (spec.map && !textures[i]) return;
         const rect = marker.getBoundingClientRect();
-        const x = rect.left+rect.width/2;
-        const y = rect.top+rect.height/2;
+        let x = rect.left+rect.width/2;
+        let y = rect.top+rect.height/2;
         const dx = heading.left+heading.width/2-x;
         const dy = y-heading.top-heading.height/2;
         const distance = Math.hypot(dx,dy)||1;
-        const active = links[i].matches(":hover, :focus-visible");
+        const active = links[i].matches(":hover, :focus-visible") || i === chosen;
         energy[i] += ((active ? 1 : 0)-energy[i])*(1-Math.exp(-delta*10));
         if (!reduced.matches) angles[i] += delta*(.12+i*.017+energy[i]*.48);
         const extent = EXTENT[spec.kind];
-        const size = Math.round(rect.width*ratio*extent);
+        let size = rect.width*ratio*extent;
+        let fade = 1;
+        if (i === chosen) {
+          const glide = easeInOutCubic(Math.min(1,u*1.25));
+          x += (cx-x)*glide;
+          y += (cy-y)*glide;
+          const fill = Math.hypot(canvas!.width,canvas!.height)*2.4;
+          size *= Math.pow(fill/size, easeInQuart(u));
+        } else if (flying) {
+          const push = 1+.7*easeInQuart(u);
+          x = cx+(x-cx)*push;
+          y = cy+(y-cy)*push;
+          fade = 1-easeOutCubic(Math.min(1,u*2.2));
+          if (fade <= 0) return;
+        }
+        size = Math.round(size);
         gl!.viewport(Math.round((x-bounds.left)*ratio-size/2),Math.round((bounds.bottom-y)*ratio-size/2),size,size);
         if (textures[i]) gl!.bindTexture(gl!.TEXTURE_2D, textures[i]);
         gl!.uniform3fv(uniforms.tint,tints[i]);
@@ -265,6 +289,7 @@ export function PlanetCanvas({ planets }: { planets: readonly PlanetSpec[] }) {
         gl!.uniform1f(uniforms.kind,KIND_ID[spec.kind]);
         gl!.uniform1f(uniforms.extent,extent);
         gl!.uniform1f(uniforms.body,.62);
+        gl!.uniform1f(uniforms.fade,fade);
         gl!.drawArrays(gl!.TRIANGLE_STRIP,0,4);
       });
       if (!reduced.matches && !document.hidden) frame = requestAnimationFrame(draw);
