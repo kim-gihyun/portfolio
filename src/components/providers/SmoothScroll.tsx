@@ -6,6 +6,7 @@ import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { usePathname } from "next/navigation";
 import { prefersReducedMotion } from "@/lib/theme";
+import { RubberBand } from "./RubberBand";
 
 if (typeof window !== "undefined") {
   gsap.registerPlugin(ScrollTrigger);
@@ -49,5 +50,5 @@ export function SmoothScroll({ children }: { children: React.ReactNode }) {
     requestAnimationFrame(() => ScrollTrigger.refresh());
   }, [pathname]);
 
-  return <>{children}</>;
+  return <><RubberBand />{children}</>;
 }

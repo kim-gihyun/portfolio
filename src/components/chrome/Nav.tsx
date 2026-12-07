@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { navItems, profile } from "@/lib/data/profile";
+import { LiquidGlass } from "./LiquidGlass";
 
 export function Nav() {
   const pathname = usePathname();
@@ -62,7 +63,7 @@ export function Nav() {
     <>
       <header className={`nav ${scrolled ? "is-scrolled" : ""}`}>
         <div className="nav-inner shell nav-inner-centered">
-          <nav className="nav-links" aria-label="Primary">
+          <LiquidGlass className="nav-links" label="Primary">
             {navItems.map((item) => (
               <Link
                 key={item.href}
@@ -74,13 +75,13 @@ export function Nav() {
                 <span>{item.label}</span>
               </Link>
             ))}
-          </nav>
+          </LiquidGlass>
 
           <div className="nav-right">
             <button
               ref={burgerRef}
               type="button"
-              className={`nav-burger ${open ? "is-open" : ""}`}
+              className={`nav-burger glass ${open ? "is-open" : ""}`}
               aria-label={open ? "Close menu" : "Open menu"}
               aria-expanded={open}
               onClick={() => setOpen((v) => !v)}
