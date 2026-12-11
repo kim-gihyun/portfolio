@@ -1724,7 +1724,12 @@ p, li { text-wrap: pretty; }
 .gk-backdrop { font-style: normal; font-weight: 600; letter-spacing: -0.05em; }
 
 /* Match the loader to the monochrome homepage. */
-.preloader { background: #000; }
+.preloader {
+  display: grid;
+  place-items: center;
+  background: #000;
+}
+.preloader :is(.preloader-stars, .preloader-orbit) { display: none; }
 .preloader-monogram {
   font: 400 clamp(3.75rem, 10vw, 6rem)/1 var(--font-serif-news), "Times New Roman", serif;
   letter-spacing: -.035em;
@@ -1733,6 +1738,10 @@ p, li { text-wrap: pretty; }
   opacity: 1;
   text-shadow: none;
   animation: none;
+  display: block;
+  text-align: center;
+  padding-inline-start: .035em;
+  translate: 0 .08em;
 }
 
 /* the dive: the name and labels dissolve, the starfield pushes past (eases back on arrival) */
@@ -1858,9 +1867,24 @@ html.has-glass-cursor:has(.mm-home) .mm-home :is(a, button) { cursor: pointer !i
 /* The original five-branch particle map. */
 html:has(.classic-home) { background: var(--bg); }
 body:has(.classic-home) { background: transparent; }
-body:has(.classic-home) :is(.nav, .footer, .gk-backdrop, .glass-cursor) { display: none; }
-html.has-glass-cursor .classic-home, html.has-glass-cursor .classic-home * { cursor: auto !important; }
-html.has-glass-cursor .classic-home :is(a, button) { cursor: pointer !important; }
+body:has(.classic-home) :is(.nav, .footer, .gk-backdrop) { display: none; }
+body:has(.classic-home) .glass-cursor-dot {
+  background: #e8f5ff;
+  box-shadow: 0 0 8px rgb(116 192 255 / .7);
+}
+body:has(.classic-home) .glass-cursor-ring {
+  width: 32px;
+  height: 32px;
+  margin: -16px 0 0 -16px;
+  border-color: rgb(188 221 255 / .62);
+  background: rgb(130 183 239 / .08);
+}
+html.has-glass-cursor body:has(.classic-home) .glass-cursor.is-interactive .glass-cursor-ring {
+  opacity: 1;
+  border-color: rgb(231 245 255 / .88);
+  background: transparent;
+  backdrop-filter: none;
+}
 .classic-home { position: relative; padding-block: 0; }
 .site-menu {
   position: fixed;
@@ -1882,7 +1906,7 @@ html.has-glass-cursor .classic-home :is(a, button) { cursor: pointer !important;
 }
 .site-menu a:is(:hover, :focus-visible, [aria-current="page"]) { color: #fff; text-decoration: underline; }
 .classic-home .name-core { top: 50%; }
-.classic-home .name-core h1 { font-size: clamp(2.2rem, 6.2vw, 5rem); }
+.classic-home .name-core h1 { font-size: clamp(1.76rem, 4.96vw, 4rem); }
 .classic-home .name-scene { --pentagon-radius: min(31vw, 31svh, 19rem); }
 .classic-home.is-open .name-destination {
   left: calc(50% + var(--pentagon-x) * var(--pentagon-radius));

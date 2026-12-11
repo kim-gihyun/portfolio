@@ -42,7 +42,7 @@ export function Cursor() {
     const hide = () => {
       visible = false;
       documentRoot.classList.remove("has-glass-cursor");
-      root.classList.remove("is-bare");
+      root.classList.remove("is-bare", "is-interactive");
       cancelAnimationFrame(frame);
       frame = 0;
     };
@@ -66,6 +66,7 @@ export function Cursor() {
       }
 
       root.classList.toggle("is-bare", target.matches(BACKGROUND));
+      root.classList.toggle("is-interactive", Boolean(target.closest("a, button")));
       if (!frame) frame = requestAnimationFrame(tick);
     };
 
