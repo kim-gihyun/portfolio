@@ -4,7 +4,7 @@
    Gihyun Kim — design system
    Engineering "drawing set" identity, recut for academia: Yale-blue ink on
    technical paper (light) · deep midnight navy with sky-blue glow (dark).
-   Spectral (serif) + Geist (UI) + Geist Mono (annotations).
+   Newsreader throughout.
    ========================================================================== */
 
 :root {
@@ -34,20 +34,21 @@
 }
 
 [data-theme="dark"] {
-  /* Midnight black, electric blue atmosphere, electric-blue actions and warm orange light. */
-  --bg:        #02070a;
-  --bg-2:      #091216;
-  --surface:   #101e23;
-  --ink:       #edf6f3;
-  --ink-2:     #b8ceca;
-  --muted:     #96ada9;
-  --line:      rgb(166 207 196 / 18%);
+  --bg:        #010206;
+  --bg-2:      #060b16;
+  --surface:   #0c1423;
+  --sky-core:  #040914;
+  --sky-mid:   #02040a;
+  --ink:       #f1f5fc;
+  --ink-2:     #becbdc;
+  --muted:     #9baac2;
+  --line:      rgb(161 188 229 / 20%);
   --line-2:    rgb(2 151 222 / 7%);
 
   --accent:    #0297de;
   --accent-ink:#65c9f5;
   --accent-2:  #0297de;
-  --glow:      rgb(240 142 96 / 45%);
+  --glow:      rgb(108 167 249 / 38%);
   --selection-bg: rgb(2 151 222 / 24%);
   --cur-rgb: 2,151,222;
   color-scheme: dark;
@@ -66,10 +67,10 @@
   --color-accent-2: var(--accent-2);
 
   --font-display: var(--font-serif-news), "Times New Roman", Times, serif;
-  --font-sans: var(--font-serif-news), "Times New Roman", Times, serif; /* body reads as serif — academic */
+  --font-sans: var(--font-display);
   --font-serif: var(--font-display);
-  --font-ui: var(--font-sans-geist), system-ui, sans-serif; /* nav, buttons, labels: crisp at small sizes */
-  --font-mono: var(--font-mono-geist), ui-monospace, "SFMono-Regular", monospace;
+  --font-ui: var(--font-display);
+  --font-mono: var(--font-display);
 
   /* fluid type scale (1.25 ratio, clamps cap at ~6rem per house rules) */
   --text-d1: clamp(2.9rem, 1.3rem + 7.2vw, 6rem);
@@ -102,7 +103,7 @@ html {
   transition: background-color 0.5s var(--ease-out-quart);
 }
 html[data-theme="dark"] {
-  background-image: radial-gradient(ellipse at 24% 36%, #12365e, #010205);
+  background-image: radial-gradient(ellipse at center, var(--sky-core), var(--bg));
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
@@ -1365,9 +1366,14 @@ html:not(.js) .preloader { display: none; }
 .laidlaw-specs dt{font:.65rem var(--font-mono);color:var(--muted);margin-bottom:.35rem}
 .laidlaw-specs dd{font-size:1.25rem;color:var(--accent-ink)}
 .laidlaw-summary .laidlaw-limit{font-size:.95rem;color:var(--ink-2)}
-.laidlaw-documents{display:flex;flex-direction:column;margin-top:2rem}
-.laidlaw-documents a{display:flex;justify-content:space-between;gap:1rem;padding:1rem 0;border-top:1px solid var(--line);font-size:1.1rem}
-.laidlaw-documents span{font:.65rem/1.7 var(--font-mono);color:var(--accent-ink);white-space:nowrap;align-self:center}
+.laidlaw-documents{display:flex;flex-wrap:wrap;gap:.65rem;margin-top:2rem}
+.laidlaw-documents a{
+  display:inline-flex;align-items:center;justify-content:center;text-align:center;gap:.3rem .65rem;padding:.65rem .9rem;
+  border:1px solid var(--line);border-radius:4px;background:var(--bg-2);color:var(--ink);
+  font:1rem/1.3 var(--font-display);transition:background-color .2s,border-color .2s;
+}
+.laidlaw-documents a:is(:hover,:focus-visible){background:var(--surface);border-color:var(--ink-2);text-decoration:none}
+.laidlaw-documents span{color:var(--ink-2);white-space:nowrap}
 .laidlaw-poster{display:block;max-width:450px;justify-self:center;box-shadow:0 12px 35px color-mix(in oklch,var(--ink) 12%,transparent)}
 .research-section-intro{margin-bottom:2rem;max-width:65ch}
 .research-section-intro h2{font-size:2rem;margin-bottom:.5rem;font-weight:400}
@@ -1511,7 +1517,7 @@ html:not(.js) .preloader { display: none; }
 }
 
 .planet-home { min-height: 100svh; display: grid; align-content: center; gap: 3rem; padding-block: 8rem 4rem; }
-.planet-intro { text-align: center; }
+.planet-intro { text-align: center; position: relative; }
 .planet-intro h1 { color: #f4f7ff; font-size: clamp(3rem, 8vw, 7rem); line-height: 1; padding: 0; cursor: auto; }
 .planet-intro p { color: var(--ink-2); font-size: clamp(1.1rem, 2.2vw, 1.55rem); margin-top: 1rem; }
 .planet-nav { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 1rem; }
@@ -1520,12 +1526,14 @@ html:not(.js) .preloader { display: none; }
 .planet-link:hover strong, .planet-link:focus-visible strong { color: var(--planet); }
 .planet-link:focus-visible { outline: 1px solid var(--planet); }
 .planet-art { display: grid; place-items: center; position: relative; width: 108px; height: 104px; margin-bottom: .35rem; }
-[data-site-ready="true"] .planet-home { animation: name-scene-arrival .9s ease-out both; }
+/* the scene waits under the loader and fades up as the loader lifts (a crossfade, no pop-in) */
+html.js:not([data-site-reveal="true"]) .planet-home { opacity: 0; }
+[data-site-reveal="true"] .planet-home { animation: name-scene-arrival .9s ease-out both; }
 .research-planet-section { padding-block: 2rem; scroll-margin-top: 6rem; }
 .research-planet-section > h2 { font-size: clamp(2rem, 4vw, 3rem); margin-bottom: .8rem; }
 .research-planet-section > h3 { font-size: 1.5rem; margin-top: 2rem; }
 @media (max-width: 760px) { .planet-nav { grid-template-columns: repeat(2, minmax(0, 1fr)); } .planet-link:last-child { grid-column: 1 / -1; } .planet-home { gap: 1.5rem; padding-top: 6.5rem; } }
-@media (prefers-reduced-motion: reduce) { [data-site-ready="true"] .planet-home { animation: none; } }
+@media (prefers-reduced-motion: reduce) { [data-site-reveal="true"] .planet-home { animation: none; } }
 
 /* Leave a clear center for the name throughout the orbit. */
 .planet-art { height: 72px; width: 82px; }
@@ -1715,23 +1723,17 @@ p, li { text-wrap: pretty; }
    so the pair read as two different typefaces */
 .gk-backdrop { font-style: normal; font-weight: 600; letter-spacing: -0.05em; }
 
-/* loading screen: the home page's night sky, an upright monogram, one moon in orbit */
-.preloader { background: radial-gradient(ellipse at 50% 48%, #0b1d38 0%, #040b17 48%, #000 100%); }
-.preloader-stars { position: absolute; inset: 0; width: 100%; height: 100%; fill: #d5ebff; }
-.preloader-stage { position: relative; display: grid; place-items: center; width: clamp(190px, 30vw, 260px); aspect-ratio: 1; }
-.preloader-orbit { position: absolute; inset: 0; border-radius: 50%; border: 1px solid rgb(255 255 255 / .1); animation: pl-orbit 1.7s linear infinite; }
-.preloader-orbit::after {
-  content: ""; position: absolute; top: -3.5px; left: 50%; width: 7px; height: 7px; margin-left: -3.5px; border-radius: 50%;
-  background: #dcecff; box-shadow: 0 0 12px 2px rgb(130 186 255 / .75);
-}
+/* Match the loader to the monochrome homepage. */
+.preloader { background: #000; }
 .preloader-monogram {
-  font-family: var(--font-display); font-style: normal; font-weight: 400;
-  font-size: clamp(3.4rem, 8vw, 5.2rem); letter-spacing: -.04em; color: #f4f7ff;
-  text-shadow: 0 0 30px rgb(130 186 255 / .28); filter: none;
-  animation: pl-in .9s cubic-bezier(.2, .8, .2, 1) both;
+  font: 400 clamp(3.75rem, 10vw, 6rem)/1 var(--font-serif-news), "Times New Roman", serif;
+  letter-spacing: -.035em;
+  color: #fff;
+  filter: none;
+  opacity: 1;
+  text-shadow: none;
+  animation: none;
 }
-@keyframes pl-orbit { to { transform: rotate(360deg); } }
-@keyframes pl-in { from { opacity: 0; transform: scale(.96); filter: blur(4px); } to { opacity: 1; transform: none; filter: none; } }
 
 /* the dive: the name and labels dissolve, the starfield pushes past (eases back on arrival) */
 .planet-intro, .planet-link strong { transition: opacity .45s ease, filter .45s ease, transform .6s cubic-bezier(.4, 0, .2, 1); }
@@ -1740,7 +1742,7 @@ p, li { text-wrap: pretty; }
 html.is-flying .water-surface { transform: scale(1.35); transition: transform 1.4s cubic-bezier(.7, 0, .84, 0); }
 
 @media (prefers-reduced-motion: reduce) {
-  .preloader-orbit, .preloader-monogram { animation: none; }
+  .preloader-monogram { animation: none; }
   .planet-intro, .planet-link strong, .water-surface { transition: none; }
 }
 
@@ -1789,6 +1791,57 @@ html.is-reading { overflow: hidden; }
 .reader-panel .post-prose { max-width: none; margin-top: 1.5rem; }
 @media (max-width: 600px) { .reader-panel { max-height: 100%; } .reader-page-link { display: none; } }
 
+/* home: the orbits drawn in, so the centre reads as the middle of a system, not empty space.
+   The outer ring is the exact path the objects travel (offset-path ellipse 39% x 34%); each object
+   is anchored on it by its own centre, label hanging below. A fainter dashed ring frames the name. */
+@media (min-width: 761px) {
+  .planet-link { offset-anchor: 50% calc(.35rem + 67px); }
+  .planet-nav::before, .planet-nav::after {
+    content: ""; position: absolute; border-radius: 50%; pointer-events: none;
+    transition: opacity .5s ease;
+  }
+  .planet-nav::before { inset: 16% 11%; border: 1px solid rgb(150 190 255 / .09); }
+  .planet-nav::after { inset: 34% 31%; border: 1px dashed rgb(150 190 255 / .07); }
+  .planet-flight-active .planet-nav::before, .planet-flight-active .planet-nav::after { opacity: 0; }
+}
+
+/* Five stationary links frame the name. */
+html:has(.mm-home), body:has(.mm-home) { background: #000; }
+body:has(.mm-home) :is(.water-surface, .nav, .footer, .gk-backdrop, .glass-cursor) { display: none; }
+html.has-glass-cursor:has(.mm-home) .mm-home,
+html.has-glass-cursor:has(.mm-home) .mm-home * { cursor: auto !important; }
+html.has-glass-cursor:has(.mm-home) .mm-home :is(a, button) { cursor: pointer !important; }
+
+.mm-home {
+  position: relative; display: grid; place-items: center; min-height: max(420px, 100svh);
+  overflow: clip; background: #000; color: #fff;
+}
+.mm-name {
+  position: relative; z-index: 1; margin: 0; white-space: nowrap;
+  font: 400 clamp(2.65rem, 6.1vw, 4.5rem)/1 var(--font-serif-news), "Times New Roman", serif;
+  letter-spacing: -.035em; color: #fff; pointer-events: none;
+}
+.mm-orbit {
+  position: absolute; left: 50%; top: 50%; translate: -50% -50%;
+  width: min(76vw, 800px); height: clamp(220px, 44svh, 380px);
+  pointer-events: none;
+}
+.mm-orbit-link {
+  position: absolute; translate: -50% -50%;
+  display: grid; place-items: center; min-width: 44px; min-height: 44px;
+  padding-inline: .65rem; white-space: nowrap; pointer-events: auto;
+  background: #000; color: #c8c8c8;
+  font: 400 clamp(1.15rem, 2.05vw, 1.55rem)/1 var(--font-serif-news), "Times New Roman", serif;
+  text-underline-offset: .23em;
+}
+.mm-orbit-link:is(:hover, :focus-visible) { color: #fff; text-decoration: underline; }
+.mm-orbit-link:focus-visible { outline: 1px solid #fff; outline-offset: 2px; }
+@media (max-width: 600px) {
+  .mm-name { font-size: clamp(1.9rem, 9vw, 3rem); }
+  .mm-orbit { width: 73vw; height: clamp(230px, 48svh, 360px); }
+  .mm-orbit-link { font-size: 1.15rem; }
+}
+
 /* phone: the menu button meets the 44px tap target */
 @media (max-width: 900px) {
   .nav-burger { width: 44px; height: 44px; }
@@ -1799,4 +1852,83 @@ html.is-reading { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) {
   .nav-link::after { transition: none; }
   .btn:active, .pf-filter:active, .nav-burger:active, .cv-entry-link:active { transform: none; }
+}
+
+
+/* The original five-branch particle map. */
+html:has(.classic-home) { background: var(--bg); }
+body:has(.classic-home) { background: transparent; }
+body:has(.classic-home) :is(.nav, .footer, .gk-backdrop, .glass-cursor) { display: none; }
+html.has-glass-cursor .classic-home, html.has-glass-cursor .classic-home * { cursor: auto !important; }
+html.has-glass-cursor .classic-home :is(a, button) { cursor: pointer !important; }
+.classic-home { position: relative; padding-block: 0; }
+.site-menu {
+  position: fixed;
+  inset: clamp(.6rem, 2.5svh, 1.5rem) 1rem auto;
+  z-index: var(--z-nav);
+  pointer-events: none;
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0 clamp(.45rem, 2.5vw, 2rem);
+  font-family: var(--font-serif-news), "Times New Roman", serif;
+  font-size: clamp(.875rem, 1.6vw, 1.1rem);
+}
+.site-menu a {
+  pointer-events: auto;
+  color: #e1e9f6;
+  padding-block: .45rem;
+  text-shadow: 0 1px 5px #030916, 0 0 8px #030916;
+}
+.site-menu a:is(:hover, :focus-visible, [aria-current="page"]) { color: #fff; text-decoration: underline; }
+.classic-home .name-core { top: 50%; }
+.classic-home .name-core h1 { font-size: clamp(2.2rem, 6.2vw, 5rem); }
+.classic-home .name-scene { --pentagon-radius: min(31vw, 31svh, 19rem); }
+.classic-home.is-open .name-destination {
+  left: calc(50% + var(--pentagon-x) * var(--pentagon-radius));
+  top: calc(50% + var(--pentagon-y) * var(--pentagon-radius));
+}
+.classic-home .name-trigger .name-full {
+  font-family: var(--font-serif-news), "Times New Roman", serif;
+  font-style: normal;
+  color: #fff;
+}
+.classic-home .name-full em { font-style: inherit; color: inherit; }
+.classic-home .name-destination {
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  min-height: 44px;
+  padding: .42rem clamp(.8rem, 2vw, 1.5rem);
+  border: 1px solid rgb(255 255 255 / .24);
+  border-radius: 999px;
+  background: rgb(3 5 9 / .68);
+  backdrop-filter: blur(5px);
+  color: #f4f6fa;
+  font: clamp(1.05rem, 2.4vw, 1.65rem)/1.15 var(--font-display);
+  text-shadow: none;
+  transition: left .8s cubic-bezier(.16,1,.3,1), top .8s cubic-bezier(.16,1,.3,1), opacity .35s ease, transform .6s ease, border-color .2s, background-color .2s;
+}
+.classic-home .name-destination > span { transform: translateY(.08em); }
+.classic-home .name-destination:is(:hover, :focus-visible, [data-departing]) {
+  border-color: rgb(255 255 255 / .72);
+  background: rgb(22 23 26 / .84);
+  text-decoration: none;
+}
+.classic-home:has([data-departing]) .name-core,
+.classic-home:has([data-departing]) .name-destination:not([data-departing]) {
+  opacity: 0;
+  transition: opacity .32s ease-out;
+}
+body:has(.classic-home [data-departing]) .site-menu { opacity: 0; transition: opacity .35s ease-out; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .page-arrival:not(:has(.classic-home)) { animation: page-arrival .55s cubic-bezier(.21,.72,.27,1) backwards; }
+}
+@keyframes page-arrival {
+  from { opacity: 0; translate: 0 10px; }
+  to { opacity: 1; translate: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .classic-home .name-destination { transition: none; }
 }

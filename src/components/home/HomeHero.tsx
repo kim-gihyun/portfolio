@@ -1,83 +1,89 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, type CSSProperties, type MouseEvent } from "react";
 import { useRouter } from "next/navigation";
-import { FLIGHT_MS, PlanetCanvas, type PlanetSpec } from "./PlanetCanvas";
+import { useEffect, useRef, useState, type CSSProperties, type MouseEvent } from "react";
+import { navItems } from "@/lib/data/profile";
 
-// The orbit: Earth and Saturn wear real surface maps (Solar System Scope, CC BY 4.0, from NASA
-// imagery); the black hole, galaxy and nebula are drawn in the shader. The colour drives the glow
-// and the hover accent; `air` is how strongly a planet's atmosphere rim shows.
-const planets = [
-  { name: "About me", href: "/about/", color: "#a9c4ff", kind: "galaxy", preview: "Background · HKU" },
-  { name: "CV", href: "/cv/", color: "#82baff", kind: "planet", map: "/assets/planets/earth.jpg", air: 1, preview: "Education · Experience" },
-  { name: "Projects", href: "/portfolio/", color: "#ffc98a", kind: "blackhole", preview: "CAD · Robotics" },
-  { name: "Miscellaneous", href: "/personal/", color: "#e8d3a2", kind: "ringed", map: "/assets/planets/saturn.jpg", air: .4, preview: "Travel · Keyboards · Music" },
-  { name: "Research", href: "/research/", color: "#7fd6e0", kind: "nebula", preview: "Laidlaw · TENGs · C-TPU" },
-] as const;
-
-const planetSpecs: PlanetSpec[] = planets.map(p => ({ color: p.color, kind: p.kind, map: "map" in p ? p.map : undefined, air: "air" in p ? p.air : undefined }));
+const branches = navItems.filter(item => item.href !== "/");
 
 export function HomeHero() {
   const router = useRouter();
-  const flight = useRef<HTMLDivElement>(null);
-  const navigating = useRef(false);
-  const animation = useRef<Animation | null>(null);
+  const [open, setOpen] = useState(false);
+  const [ready, setReady] = useState(false);
+  const [departing, setDeparting] = useState<string>();
+  const cancelDeparture = useRef<() => void>(null);
+  useEffect(() => () => cancelDeparture.current?.(), []);
+  useEffect(() => {
+    const delay = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 750;
+    const timer = window.setTimeout(() => setReady(open), open ? delay : 0);
+    return () => window.clearTimeout(timer);
+  }, [open]);
 
-  useEffect(() => () => {
-    animation.current?.cancel();
-    document.documentElement.classList.remove("is-flying");
-  }, []);
-
-  // dive into the chosen object: PlanetCanvas grows it to fill the screen while the rest of the
-  // scene falls away, the starfield pushes past, and the page fades through to its destination
-  function enterStar(event: MouseEvent<HTMLAnchorElement>, href: string, index: number) {
-    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey
-      || event.shiftKey || event.altKey || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const overlay = flight.current;
-    const scene = event.currentTarget.closest<HTMLElement>(".planet-home");
-    if (!overlay || !scene || scene.dataset.planets3d !== "true") return; // no WebGL: plain navigation
+  function followBranch(event: MouseEvent<HTMLAnchorElement>, href: string) {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey
+      || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     event.preventDefault();
-    if (navigating.current) return;
-    navigating.current = true;
-    scene.dataset.flightIndex = String(index);
-    scene.dataset.flightStart = String(event.timeStamp); // same clock as performance.now()
-    scene.classList.add("planet-flight-active");
-    document.documentElement.classList.add("is-flying");
-    const fadeOut = overlay.animate([
-      { opacity: 0 },
-      { opacity: 0, offset: .7 },
-      { opacity: 1 },
-    ], { duration: FLIGHT_MS, easing: "ease-in", fill: "forwards" });
-    animation.current = fadeOut;
-    void fadeOut.finished.then(() => router.push(href), () => {});
+    if (cancelDeparture.current) return;
+
+    const link = event.currentTarget;
+    const bounds = link.getBoundingClientRect();
+    const x = bounds.left + bounds.width / 2;
+    const y = bounds.top + bounds.height / 2;
+    const pan = `translate(${window.innerWidth / 2 - x}px, ${window.innerHeight / 2 - y}px) scale(2.85)`;
+    const duration = 680;
+    const animations = [link.closest(".name-scene"), document.querySelector(".water-surface")].flatMap(layer => {
+      if (!layer) return [];
+      const rect = layer.getBoundingClientRect();
+      const origin = `${x - rect.left}px ${y - rect.top}px`;
+      return [layer.animate([
+        { transformOrigin: origin, transform: "translate(0, 0) scale(1)", opacity: 1 },
+        { transformOrigin: origin, transform: pan, opacity: 0 },
+      ], { duration, easing: "cubic-bezier(.55,.05,.35,1)", fill: "forwards" })];
+    });
+
+    setDeparting(href);
+    const navigate = window.setTimeout(() => router.push(href), duration);
+    const recover = window.setTimeout(() => {
+      cancelDeparture.current?.();
+      cancelDeparture.current = null;
+      setDeparting(undefined);
+    }, duration + 2500);
+    cancelDeparture.current = () => {
+      window.clearTimeout(navigate);
+      window.clearTimeout(recover);
+      animations.forEach(animation => animation.cancel());
+    };
   }
 
-  return (
-    <>
-    <section className="planet-home shell">
-      <header className="planet-intro">
-        <h1 className="name-trigger">Gihyun Kim</h1>
-        <p>Mechanical engineering student at HKU.</p>
-      </header>
-      <nav className="planet-nav" aria-label="Explore the portfolio">
-        {planets.map(({ name, href, color, preview }, index) => (
-          <Link key={href} href={href} className="planet-link" aria-label={name}
-            onClick={event => enterStar(event, href, index)}
-            style={{ "--planet": color, "--order": index } as CSSProperties}>
-            <span className="planet-art" aria-hidden="true">
-              <span className="planet-sphere" />
-              <span className="planet-hud-ring" />
-              <span className="planet-hud-leader" />
-            </span>
-            <strong>{name}</strong>
-            <span className="planet-telemetry">{preview}</span>
-          </Link>
-        ))}
+  return <section className={`home-reveal classic-home ${open || departing ? "is-open" : ""} ${ready && open || departing ? "are-ready" : ""}`}
+    onKeyDown={e => { if (e.key === "Escape") setOpen(false); }}
+    onMouseLeave={() => setOpen(false)}
+    onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false); }}>
+    <div className="name-scene shell" onPointerMove={e => {
+      const rect = e.currentTarget.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+      if (e.pointerType === "mouse" && !(e.target as HTMLElement).closest(".name-destination")
+        && !e.currentTarget.querySelector(":focus-visible")
+        && Math.hypot((x - rect.width / 2) / (rect.width * .46),
+          (y - rect.height / 2) / (rect.height * .5)) > 1) setOpen(false);
+    }}>
+      <div className="name-core">
+        <h1><button className="name-trigger" aria-label="Gihyun Kim" aria-expanded={open} aria-controls="home-branches" onPointerEnter={event => { if (event.pointerType === "mouse") setOpen(true); }} onFocus={() => setOpen(true)} onClick={() => setOpen(true)}>
+          <span className="name-full" aria-hidden>Gihyun <em>Kim</em></span><span className="name-monogram" aria-hidden>GK</span>
+        </button></h1>
+      </div>
+      <nav id="home-branches" className="name-destinations" aria-label="My work and interests" inert={!departing && (!open || !ready)}>
+        {branches.map(({ label, href }, index) => {
+          const angle = index * 2 * Math.PI / branches.length;
+          return <Link key={href} href={href} className="name-destination" data-departing={departing === href || undefined}
+            onClick={event => followBranch(event, href)} style={{
+            "--pentagon-x": Math.sin(angle),
+            "--pentagon-y": -Math.cos(angle),
+          } as CSSProperties}><span>{label}</span></Link>;
+        })}
       </nav>
-      <PlanetCanvas planets={planetSpecs} />
-    </section>
-    <div className="star-flight" ref={flight} aria-hidden="true" />
-    </>
-  );
+    </div>
+  </section>;
 }
