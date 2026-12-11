@@ -79,7 +79,8 @@ export function WaterRipples() {
         hoverY += (y - hoverY) * (hoverMix < .01 ? 1 : hoverEase);
       }
       hoverMix += (Number(Boolean(hovered)) - hoverMix) * hoverEase;
-      const ready = document.documentElement.dataset.siteReveal === "true"; // start as the loader lifts
+      const { siteReveal, siteReady } = document.documentElement.dataset;
+      const ready = siteReveal === "true" || siteReady === "true";
       if (ready && enteredAt === undefined) enteredAt = now;
       const elapsed = enteredAt === undefined ? 0 : now - enteredAt;
       const progress = reducedMotion.matches ? 1 : Math.min(1, elapsed / 1250);
