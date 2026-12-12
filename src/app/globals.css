@@ -1905,6 +1905,7 @@ html.has-glass-cursor body:has(.classic-home) .glass-cursor.is-interactive .glas
   text-shadow: 0 1px 5px #030916, 0 0 8px #030916;
 }
 .site-menu a:is(:hover, :focus-visible, [aria-current="page"]) { color: #fff; text-decoration: underline; }
+body:has(#shc-widget-panel[aria-modal="true"]) .site-menu { display: none; }
 .classic-home .name-core { top: 50%; }
 .classic-home .name-core h1 { font-size: clamp(1.76rem, 4.96vw, 4rem); }
 .classic-home .name-scene { --pentagon-radius: min(31vw, 31svh, 19rem); }
