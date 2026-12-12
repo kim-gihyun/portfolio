@@ -62,7 +62,13 @@ const grid = [
   ...Array.from({ length: 5 }, (_, i) => Array.from({ length: 73 }, (_, j) => vector(j * 5, -60 + i * 30))),
 ];
 
-export function FlightGlobe({ place, tracking, focusCity, onArrival }: { place: Place; tracking: boolean; focusCity: boolean; onArrival: () => void }) {
+export function FlightGlobe({ place, tracking, focusCity, onArrival, onPreview }: {
+  place: Place;
+  tracking: boolean;
+  focusCity: boolean;
+  onArrival: () => void;
+  onPreview: (place: Place | null) => void;
+}) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const position = useRef(0);
 
@@ -78,6 +84,8 @@ export function FlightGlobe({ place, tracking, focusCity, onArrival }: { place: 
     let width = 0;
     let height = 0;
     let lastDraw = -Infinity;
+    let pointer: { x: number; y: number } | undefined;
+    let hoveredCity: Place | null = null;
     const sphere = document.createElement("canvas");
     const sphereContext = sphere.getContext("2d")!;
     let texture: ImageData | undefined;
@@ -208,6 +216,7 @@ export function FlightGlobe({ place, tracking, focusCity, onArrival }: { place: 
       ctx.restore();
 
       ctx.font = "600 11px system-ui, sans-serif";
+      let hit: { city: Place; x: number; y: number; distance: number } | undefined;
       for (const { place: city, point } of cityPoints) {
         const p = project(point);
         if (!p.front || dot(point, center) < .13) continue;
@@ -216,14 +225,35 @@ export function FlightGlobe({ place, tracking, focusCity, onArrival }: { place: 
         ctx.beginPath();
         ctx.arc(p.x, p.y, selected ? 4 : 2.6, 0, Math.PI * 2);
         ctx.fill();
-        if (selected || city.kind !== "visited" || city.name === "New York City") {
+        const labeled = selected || city.kind !== "visited" || city.name === "New York City";
+        const labelX = p.x + (p.x > width * .67 ? -8 : 8);
+        if (labeled) {
           ctx.textAlign = p.x > width * .67 ? "right" : "left";
-          const labelX = p.x + (ctx.textAlign === "right" ? -8 : 8);
           ctx.strokeStyle = background;
           ctx.lineWidth = 3;
           ctx.strokeText(city.name, labelX, p.y - 6);
           ctx.fillText(city.name, labelX, p.y - 6);
         }
+        if (pointer) {
+          const distance = Math.hypot(pointer.x - p.x, pointer.y - p.y);
+          const labelOffset = (pointer.x - labelX) * (p.x > width * .67 ? -1 : 1);
+          const overLabel = labeled && pointer.y >= p.y - 19 && pointer.y <= p.y - 4
+            && labelOffset >= 0 && labelOffset <= ctx.measureText(city.name).width;
+          if ((distance <= 10 || overLabel) && (!hit || distance < hit.distance)) {
+            hit = { city, x: p.x, y: p.y, distance };
+          }
+        }
+      }
+      if ((hit?.city ?? null) !== hoveredCity) {
+        hoveredCity = hit?.city ?? null;
+        onPreview(hoveredCity);
+      }
+      if (hit) {
+        ctx.strokeStyle = accent;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.arc(hit.x, hit.y, 7, 0, Math.PI * 2);
+        ctx.stroke();
       }
 
       if (showPlane) {
@@ -256,6 +286,20 @@ export function FlightGlobe({ place, tracking, focusCity, onArrival }: { place: 
       if (width && height) draw(performance.now());
     }
 
+    function movePointer(event: PointerEvent) {
+      if (event.pointerType !== "mouse") return;
+      const rect = canvas!.getBoundingClientRect();
+      pointer = { x: event.clientX - rect.left, y: event.clientY - rect.top };
+      if (!tracking || motion.matches || !visible) sync();
+    }
+
+    function clearPointer() {
+      pointer = undefined;
+      if (hoveredCity) onPreview(null);
+      hoveredCity = null;
+      if (!tracking || motion.matches || !visible) sync();
+    }
+
     const layout = new ResizeObserver(() => {
       const bounds = canvas.getBoundingClientRect();
       width = bounds.width;
@@ -272,6 +316,8 @@ export function FlightGlobe({ place, tracking, focusCity, onArrival }: { place: 
     });
     layout.observe(canvas);
     visibility.observe(canvas);
+    canvas.addEventListener("pointermove", movePointer);
+    canvas.addEventListener("pointerleave", clearPointer);
     motion.addEventListener("change", sync);
     document.addEventListener("visibilitychange", sync);
     return () => {
@@ -279,10 +325,12 @@ export function FlightGlobe({ place, tracking, focusCity, onArrival }: { place: 
       layout.disconnect();
       visibility.disconnect();
       image.onload = null;
+      canvas.removeEventListener("pointermove", movePointer);
+      canvas.removeEventListener("pointerleave", clearPointer);
       motion.removeEventListener("change", sync);
       document.removeEventListener("visibilitychange", sync);
     };
-  }, [place, tracking, focusCity, onArrival]);
+  }, [place, tracking, focusCity, onArrival, onPreview]);
 
   return <canvas ref={canvasRef} className="flight-globe" role="img" aria-label="Satellite globe showing Seoul, London, Seoul, Istanbul, Seoul, and Hong Kong. Use the city list to focus a stop." />;
 }

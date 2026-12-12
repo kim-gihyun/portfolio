@@ -1948,11 +1948,25 @@ body:has(#shc-widget-panel[aria-modal="true"]) .site-menu { display: none; }
 body:has(.classic-home [data-departing]) .site-menu { opacity: 0; transition: opacity .35s ease-out; }
 
 @media (prefers-reduced-motion: no-preference) {
-  .page-arrival:not(:has(.classic-home)) { animation: page-arrival .55s cubic-bezier(.21,.72,.27,1) backwards; }
+  .classic-home .name-destination[data-departing] { animation: branch-ignition .8s ease-out forwards; }
+  .page-arrival:not(:has(.classic-home)) {
+    animation: page-arrival 1.35s cubic-bezier(.42, 0, .42, 1) backwards;
+  }
+  body:has(.page-arrival):not(:has(.classic-home)) :is(.site-menu, .gk-backdrop, .footer) {
+    animation: page-chrome-arrival .9s ease-in-out .1s backwards;
+  }
+}
+@keyframes branch-ignition {
+  0% { opacity: 1; box-shadow: 0 0 0 0 rgb(216 239 255 / .65); }
+  35% { box-shadow: 0 0 26px 9px rgb(159 211 255 / .24); }
+  100% { opacity: 0; box-shadow: 0 0 48px 20px rgb(159 211 255 / 0); }
 }
 @keyframes page-arrival {
-  from { opacity: 0; translate: 0 10px; }
-  to { opacity: 1; translate: none; }
+  from { clip-path: circle(0 at 50% 50svh); opacity: .36; }
+  to { clip-path: circle(85vmax at 50% 50svh); opacity: 1; }
+}
+@keyframes page-chrome-arrival {
+  from { opacity: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
   .classic-home .name-destination { transition: none; }

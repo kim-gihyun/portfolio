@@ -11,7 +11,7 @@ export function HomeHero() {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [ready, setReady] = useState(false);
-  const [departing, setDeparting] = useState<string>();
+  const [departing, setDeparting] = useState<{ href: string; x: number; y: number; startedAt: number; duration: number }>();
   const cancelDeparture = useRef<() => void>(null);
   useEffect(() => () => cancelDeparture.current?.(), []);
   useEffect(() => {
@@ -30,19 +30,10 @@ export function HomeHero() {
     const bounds = link.getBoundingClientRect();
     const x = bounds.left + bounds.width / 2;
     const y = bounds.top + bounds.height / 2;
-    const pan = `translate(${window.innerWidth / 2 - x}px, ${window.innerHeight / 2 - y}px) scale(2.85)`;
-    const duration = 680;
-    const animations = [link.closest(".name-scene"), document.querySelector(".water-surface")].flatMap(layer => {
-      if (!layer) return [];
-      const rect = layer.getBoundingClientRect();
-      const origin = `${x - rect.left}px ${y - rect.top}px`;
-      return [layer.animate([
-        { transformOrigin: origin, transform: "translate(0, 0) scale(1)", opacity: 1 },
-        { transformOrigin: origin, transform: pan, opacity: 0 },
-      ], { duration, easing: "cubic-bezier(.55,.05,.35,1)", fill: "forwards" })];
-    });
+    const duration = 860;
+    const startedAt = performance.now();
 
-    setDeparting(href);
+    setDeparting({ href, x, y, startedAt, duration });
     const navigate = window.setTimeout(() => router.push(href), duration);
     const recover = window.setTimeout(() => {
       cancelDeparture.current?.();
@@ -52,7 +43,6 @@ export function HomeHero() {
     cancelDeparture.current = () => {
       window.clearTimeout(navigate);
       window.clearTimeout(recover);
-      animations.forEach(animation => animation.cancel());
     };
   }
 
@@ -77,7 +67,10 @@ export function HomeHero() {
       <nav id="home-branches" className="name-destinations" aria-label="My work and interests" inert={!departing && (!open || !ready)}>
         {branches.map(({ label, href }, index) => {
           const angle = index * 2 * Math.PI / branches.length;
-          return <Link key={href} href={href} className="name-destination" data-departing={departing === href || undefined}
+          const departure = departing?.href === href ? departing : undefined;
+          return <Link key={href} href={href} className="name-destination" data-departing={departure ? "true" : undefined}
+            data-ripple-x={departure?.x} data-ripple-y={departure?.y}
+            data-ripple-start={departure?.startedAt} data-ripple-duration={departure?.duration}
             onClick={event => followBranch(event, href)} style={{
             "--pentagon-x": Math.sin(angle),
             "--pentagon-y": -Math.cos(angle),

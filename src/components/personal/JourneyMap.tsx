@@ -10,6 +10,8 @@ const home = places.find((place) => place.kind === "now")!;
 
 export function JourneyMap() {
   const [shown, setShown] = useState(home);
+  const [preview, setPreview] = useState<Place | null>(null);
+  const detail = preview ?? shown;
   const [tracking, setTracking] = useState(true);
   const [focusCity, setFocusCity] = useState(false);
 
@@ -24,7 +26,7 @@ export function JourneyMap() {
             {tracking ? "Pause tracking" : "Follow plane"}
           </button>
         </div>
-        <FlightGlobe place={shown} tracking={tracking} focusCity={focusCity} onArrival={finishFlight} />
+        <FlightGlobe place={shown} tracking={tracking} focusCity={focusCity} onArrival={finishFlight} onPreview={setPreview} />
         <a className="map-imagery-credit" href="https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography-bathymetry/">NASA Blue Marble imagery</a>
         <ul className="map-legend readout">
           <li><i className="lg-dot lg-now" /> now</li>
@@ -36,17 +38,17 @@ export function JourneyMap() {
       <div className="journey-panel">
         <AnimatePresence mode="wait">
           <motion.div
-            key={shown.name}
+            key={detail.name}
             initial={{ opacity: 0, y: 14 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
             transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
             className="journey-card"
           >
-            <span className="readout">{kindLabel[shown.kind]} · {shown.stat}</span>
-            <h3>{shown.name}</h3>
-            {shown.years && <p className="journey-years readout">{shown.years}</p>}
-            {shown.name === "New York City" && <p>{shown.quip}</p>}
+            <span className="readout">{kindLabel[detail.kind]} · {detail.stat}</span>
+            <h3>{detail.name}</h3>
+            {detail.years && <p className="journey-years readout">{detail.years}</p>}
+            {detail.name === "New York City" && <p>{detail.quip}</p>}
           </motion.div>
         </AnimatePresence>
 
@@ -57,6 +59,8 @@ export function JourneyMap() {
                 type="button"
                 className={`journey-place ${shown.name === p.name ? "is-active" : ""}`}
                 aria-pressed={shown.name === p.name}
+                onPointerEnter={event => { if (event.pointerType === "mouse") setPreview(p); }}
+                onPointerLeave={() => setPreview(null)}
                 onClick={() => {
                   setShown(p);
                   setTracking(false);

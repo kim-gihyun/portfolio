@@ -1,18 +1,36 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 
 // HYG v4.1 (Astronexus, CC BY-SA 4.0), projected to Seoul's visible hemisphere
 // on 2006-11-06 at 22:00 KST. https://github.com/astronexus/HYG-Database
 import seoulStars from "./seoul-stars.json";
 
+let burstSeed = 829;
+function burstRandom() {
+  burstSeed = (burstSeed * 16807) % 2147483647;
+  return burstSeed / 2147483647;
+}
+
+const burstSparks = Array.from({ length: 680 }, (_, index) => {
+  const angle = (index + burstRandom()) * Math.PI * 2 / 680;
+  const size = burstRandom();
+  return {
+    dx: Math.cos(angle),
+    dy: Math.sin(angle),
+    delay: burstRandom() * .12,
+    reach: .18 + burstRandom() * .88,
+    size: 2.5 + size ** 2 * 7,
+  };
+});
 
 export function WaterRipples() {
   const ref = useRef<HTMLCanvasElement>(null);
+  const burst = useRef<{ x: number; y: number; start: number } | null>(null);
   const home = usePathname() === "/";
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const canvas = ref.current;
     const ctx = canvas?.getContext("2d");
     if (!canvas || !ctx) return;
@@ -24,6 +42,9 @@ export function WaterRipples() {
     let height = 0;
     let frame = 0;
     let pointer: { x: number; y: number } | undefined;
+    const cursorTrail: { x: number; y: number; born: number }[] = [];
+    let lastTrailPoint: { x: number; y: number } | undefined;
+    const arrivalPage = home ? null : document.querySelector(".page-arrival");
     let lensStrength = 0;
     let lensX = 0;
     let lensY = 0;
@@ -32,6 +53,7 @@ export function WaterRipples() {
     starSprite.width = starSprite.height = 32;
     const sprite = starSprite.getContext("2d")!;
     let enteredAt: number | undefined;
+    const entranceDuration = !home && burst.current ? 1600 : 1250;
     let centerX = 0;
     let centerY = 0;
     let skyX = 0; // sky-dome radii (px); desktop unchanged, portrait stretched to the far corner
@@ -60,16 +82,28 @@ export function WaterRipples() {
       previousFrame = now;
       const branchNav = home ? document.getElementById("home-branches") : null;
       const expanded = branchNav?.closest(".classic-home.is-open") != null;
-      branchMix += (Number(expanded) - branchMix) * (1 - Math.exp(-frameTime / 170));
       const targets = branchNav && !reducedMotion.matches && (expanded || branchMix > .005)
         ? Array.from(branchNav.children, link => {
             const rect = link.getBoundingClientRect();
             return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
           })
         : [];
-      const hovered = expanded
-        ? branchNav?.querySelector("[data-departing]") ?? branchNav?.querySelector(".name-destination:hover")
+      const departure = expanded && !reducedMotion.matches
+        ? branchNav?.querySelector<HTMLElement>("[data-departing]")
         : null;
+      if (!departure) branchMix += (Number(expanded) - branchMix) * (1 - Math.exp(-frameTime / 170));
+      const rippleX = Number(departure?.dataset.rippleX ?? 0);
+      const rippleY = Number(departure?.dataset.rippleY ?? 0);
+      const rippleStart = Number(departure?.dataset.rippleStart ?? 0);
+      if (departure && burst.current?.start !== rippleStart) {
+        burst.current = { x: rippleX, y: rippleY, start: rippleStart };
+      }
+      const rippleAge = departure
+        ? Math.min(1, Math.max(0, (now - rippleStart) / Number(departure.dataset.rippleDuration)))
+        : 0;
+      const radialReach = Math.hypot(Math.max(rippleX, width - rippleX), Math.max(rippleY, height - rippleY));
+      const scatterDistance = radialReach * (1 - (1 - rippleAge) ** 2);
+      const hovered = expanded && !departure ? branchNav?.querySelector(".name-destination:hover") : null;
       const hoverEase = 1 - Math.exp(-frameTime / 90);
       if (hovered && targets.length) {
         const rect = hovered.getBoundingClientRect();
@@ -78,20 +112,28 @@ export function WaterRipples() {
         hoverX += (x - hoverX) * (hoverMix < .01 ? 1 : hoverEase);
         hoverY += (y - hoverY) * (hoverMix < .01 ? 1 : hoverEase);
       }
-      hoverMix += (Number(Boolean(hovered)) - hoverMix) * hoverEase;
+      if (!departure) hoverMix += (Number(Boolean(hovered)) - hoverMix) * hoverEase;
       const { siteReveal, siteReady } = document.documentElement.dataset;
       const ready = siteReveal === "true" || siteReady === "true";
       if (ready && enteredAt === undefined) enteredAt = now;
       const elapsed = enteredAt === undefined ? 0 : now - enteredAt;
-      const progress = reducedMotion.matches ? 1 : Math.min(1, elapsed / 1250);
+      const orbitElapsed = departure && enteredAt !== undefined ? Math.max(0, rippleStart - enteredAt) : elapsed;
+      const progress = reducedMotion.matches ? 1 : Math.min(1, elapsed / entranceDuration);
       const arrival = 1 - (1 - progress) ** 3;
       const drift = reducedMotion.matches ? 0 : elapsed / 27000;
       const sweep = reducedMotion.matches ? 0 : -(1 - arrival) * .75;
       const reach = Math.min(140, width * .25);
+      const ring = home && !departure && lensStrength > .01
+        ? document.querySelector(".has-glass-cursor .glass-cursor:is(.is-bare, .is-interactive) .glass-cursor-ring")?.getBoundingClientRect()
+        : undefined;
+      const ringX = ring ? ring.left + ring.width / 2 : 0;
+      const ringY = ring ? ring.top + ring.height / 2 : 0;
+      const ringRadius = ring ? ring.width * 1.25 : 0;
+      const ringBand = ringRadius * .3125;
       for (const star of stars) {
         if (home) {
           const phase = star.phase ?? 0;
-          const clock = phase + (reducedMotion.matches ? 0 : elapsed / 23000);
+          const clock = phase + (reducedMotion.matches ? 0 : orbitElapsed / 23000);
           const cycle = Math.floor(clock);
           const phaseAge = clock - cycle;
           // Keep some stars on their original paths while a second stream responds to hover.
@@ -112,13 +154,36 @@ export function WaterRipples() {
           // Keep the broad orbit at launch, then draw a tight arc into the hovered branch.
           const approach = Math.min(1, Math.max(0, (life - .22) / .62));
           const focus = attraction * branchMix * approach ** 2 * (3 - 2 * approach);
-          const x = baseX + (hoverX + orbitX * .24 - baseX) * focus;
-          const y = baseY + (hoverY + orbitY * .24 - baseY) * focus;
+          let x = baseX + (hoverX + orbitX * .24 - baseX) * focus;
+          let y = baseY + (hoverY + orbitY * .24 - baseY) * focus;
+          if (departure) {
+            const dx = x - rippleX;
+            const dy = y - rippleY;
+            const distance = Math.hypot(dx, dy);
+            const speed = .10 + .77 * (phase * 103 % 1) ** 1.35;
+            const displacement = scatterDistance * speed;
+            const directionX = distance > 1 ? dx / distance : Math.cos(phase * Math.PI * 2);
+            const directionY = distance > 1 ? dy / distance : Math.sin(phase * Math.PI * 2);
+            x += directionX * displacement;
+            y += directionY * displacement;
+          }
+          if (ring) {
+            const dx = x - ringX;
+            const dy = y - ringY;
+            const outerReach = ringRadius + ringBand;
+            if (Math.abs(dx) < outerReach && Math.abs(dy) < outerReach) {
+              const distance = Math.hypot(dx, dy);
+              const bend = Math.max(0, 1 - Math.abs(distance - ringRadius) / ringBand) ** 2 * lensStrength;
+              x += (dx * .14 - dy * .12) * bend;
+              y += (dy * .14 + dx * .12) * bend;
+            }
+          }
           const fade = Math.min(1, life * 12, (1 - life) * 8);
           const edge = Math.min(1, Math.max(0, (radial - .56) / .24));
           // Grow the luminous area at the edge without clipping the white cores.
           const diameter = star.radius * 7.1 * Math.sqrt(1 + 2 * edge);
-          ctx!.globalAlpha = Math.min(1, star.brightness * 1.9) * fade * arrival;
+          const skyFade = 1 - Math.min(1, rippleAge / .94) ** 2;
+          ctx!.globalAlpha = Math.min(1, star.brightness * 1.9) * fade * arrival * skyFade;
           ctx!.drawImage(starSprite, x - diameter / 2, y - diameter / 2, diameter, diameter);
           continue;
         }
@@ -142,8 +207,77 @@ export function WaterRipples() {
         ctx!.globalAlpha = brightness;
         ctx!.drawImage(starSprite, x - diameter / 2, y - diameter / 2, diameter, diameter);
       }
+      if (expanded && !departure && pointer && ring) {
+        const previous = lastTrailPoint ?? pointer;
+        const dx = pointer.x - previous.x;
+        const dy = pointer.y - previous.y;
+        const steps = Math.min(12, Math.floor(Math.hypot(dx, dy) / 4));
+        for (let step = 1; step <= steps; step++) {
+          cursorTrail.push({ x: previous.x + dx * step / steps, y: previous.y + dy * step / steps, born: now });
+        }
+        if (!lastTrailPoint || steps) lastTrailPoint = pointer;
+        if (cursorTrail.length > 54) cursorTrail.splice(0, cursorTrail.length - 54);
+      } else {
+        lastTrailPoint = undefined;
+      }
+      while (cursorTrail.length && now - cursorTrail[0].born > 630) cursorTrail.shift();
+      for (const spark of cursorTrail) {
+        const age = (now - spark.born) / 630;
+        const diameter = 8 - age * 4;
+        const driftX = Math.sin(spark.x * .38 + spark.y * .21) * (4 + age * 12);
+        ctx!.globalAlpha = (1 - age) ** 1.6 * (1 - rippleAge);
+        ctx!.drawImage(starSprite, spark.x + driftX - diameter / 2,
+          spark.y + age * 10 - diameter / 2, diameter, diameter);
+      }
+      const spray = burst.current;
+      if (spray && !reducedMotion.matches) {
+        const age = (now - spray.start) / 2050;
+        if (age >= 1) {
+          burst.current = null;
+        } else {
+          for (const spark of burstSparks) {
+            const life = (age - spark.delay) / (1 - spark.delay);
+            if (life <= 0) continue;
+            const edgeX = spark.dx >= 0 ? width - spray.x : spray.x;
+            const edgeY = spark.dy >= 0 ? height - spray.y : spray.y;
+            const edgeDistance = Math.min(edgeX / Math.max(.001, Math.abs(spark.dx)),
+              edgeY / Math.max(.001, Math.abs(spark.dy)));
+            const distance = edgeDistance * spark.reach * (1 - (1 - life) ** 3);
+            const x = spray.x + spark.dx * distance;
+            const y = spray.y + spark.dy * distance;
+            const alpha = Math.min(1, life * 22) * (1 - life) ** 1.5;
+            const tail = (6 + 20 * spark.reach) * (1 - life);
+            ctx!.globalAlpha = alpha * .33;
+            ctx!.strokeStyle = "#bcdfff";
+            ctx!.beginPath();
+            ctx!.moveTo(x - spark.dx * tail, y - spark.dy * tail);
+            ctx!.lineTo(x, y);
+            ctx!.stroke();
+            ctx!.globalAlpha = alpha;
+            const size = spark.size * (1 - life * .4);
+            ctx!.drawImage(starSprite, x - size / 2, y - size / 2, size, size);
+          }
+          // Catch the leading edge of the new page as the outgoing sparks fade.
+          const reveal = arrivalPage?.getAnimations()
+            .find(animation => animation instanceof CSSAnimation && animation.animationName === "page-arrival")
+            ?.effect?.getComputedTiming().progress;
+          if (reveal != null) {
+            const radius = Math.max(width, height) * .85 * reveal;
+            const strength = Math.sin(Math.PI * reveal) * .68;
+            for (let i = 0; i < burstSparks.length; i += 5) {
+              const spark = burstSparks[i];
+              const spread = radius + (spark.reach - .55) * 38;
+              const x = width / 2 + spark.dx * spread;
+              const y = height / 2 + spark.dy * spread;
+              const size = spark.size * .82;
+              ctx!.globalAlpha = strength * spark.reach;
+              ctx!.drawImage(starSprite, x - size / 2, y - size / 2, size, size);
+            }
+          }
+        }
+      }
       ctx!.globalAlpha = 1;
-      if (lensStrength > .01) {
+      if (!home && lensStrength > .01) {
         const shadow = ctx!.createRadialGradient(lensX, lensY, 0, lensX, lensY, 31);
         shadow.addColorStop(0, `rgba(0,0,0,${lensStrength})`);
         shadow.addColorStop(.37, `rgba(0,0,0,${lensStrength * .94})`);
@@ -231,7 +365,7 @@ export function WaterRipples() {
     }
 
     function move(event: PointerEvent) {
-      if (home || reducedMotion.matches || event.pointerType === "touch") return;
+      if (reducedMotion.matches || (home ? event.pointerType !== "mouse" : event.pointerType === "touch")) return;
       const bounds = canvas!.getBoundingClientRect();
       const x = event.clientX - bounds.left;
       const y = event.clientY - bounds.top;
