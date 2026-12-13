@@ -15,7 +15,7 @@ export function HomeHero() {
   const cancelDeparture = useRef<() => void>(null);
   useEffect(() => () => cancelDeparture.current?.(), []);
   useEffect(() => {
-    const delay = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 750;
+    const delay = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 280;
     const timer = window.setTimeout(() => setReady(open), open ? delay : 0);
     return () => window.clearTimeout(timer);
   }, [open]);
@@ -48,19 +48,23 @@ export function HomeHero() {
 
   return <section className={`home-reveal classic-home ${open || departing ? "is-open" : ""} ${ready && open || departing ? "are-ready" : ""}`}
     onKeyDown={e => { if (e.key === "Escape") setOpen(false); }}
-    onMouseLeave={() => setOpen(false)}
+    onPointerLeave={e => { if (e.pointerType === "mouse") setOpen(false); }}
+    onPointerDown={e => {
+      if (e.pointerType === "touch" && !(e.target as Element).closest("button, a")) setOpen(false);
+    }}
     onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false); }}>
     <div className="name-scene shell" onPointerMove={e => {
+      if (!open || e.pointerType !== "mouse") return;
       const rect = e.currentTarget.getBoundingClientRect();
       const x = e.clientX - rect.left;
       const y = e.clientY - rect.top;
-      if (e.pointerType === "mouse" && !(e.target as HTMLElement).closest(".name-destination")
+      if (!(e.target as HTMLElement).closest(".name-destination")
         && !e.currentTarget.querySelector(":focus-visible")
         && Math.hypot((x - rect.width / 2) / (rect.width * .46),
           (y - rect.height / 2) / (rect.height * .5)) > 1) setOpen(false);
     }}>
       <div className="name-core">
-        <h1><button className="name-trigger" aria-label="Gihyun Kim" aria-expanded={open} aria-controls="home-branches" onPointerEnter={event => { if (event.pointerType === "mouse") setOpen(true); }} onFocus={() => setOpen(true)} onClick={() => setOpen(true)}>
+        <h1><button className="name-trigger" aria-label="Gihyun Kim" aria-expanded={open} aria-controls="home-branches" onPointerEnter={event => { if (event.pointerType === "mouse") setOpen(true); }} onFocus={e => { if (e.currentTarget.matches(":focus-visible")) setOpen(true); }} onClick={() => setOpen(true)}>
           <span className="name-full" aria-hidden>Gihyun <em>Kim</em></span><span className="name-monogram" aria-hidden>GK</span>
         </button></h1>
       </div>

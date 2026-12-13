@@ -58,7 +58,7 @@ export function WaterRipples() {
     let centerY = 0;
     let skyX = 0; // sky-dome radii (px); desktop unchanged, portrait stretched to the far corner
     let skyY = 0;
-    let stars: { x: number; y: number; radius: number; brightness: number; phase?: number }[] = [];
+    let stars: { x: number; y: number; radius: number; brightness: number; angle: number; distance: number; phase?: number }[] = [];
     let branchMix = 0;
     let hoverMix = 0;
     let hoverX = 0;
@@ -70,8 +70,8 @@ export function WaterRipples() {
       ctx!.drawImage(scene, 0, 0, width, height);
       lensStrength += ((pointer ? 1 : 0) - lensStrength) * .19;
       if (pointer) {
-        lensX += (pointer.x - lensX) * .24;
-        lensY += (pointer.y - lensY) * .24;
+        lensX += (pointer.x - lensX) * .6;
+        lensY += (pointer.y - lensY) * .6;
       }
       ctx!.save();
       ctx!.beginPath();
@@ -139,9 +139,9 @@ export function WaterRipples() {
           // Keep some stars on their original paths while a second stream responds to hover.
           const attraction = phase * 17 % 1 < .65 ? hoverMix : 0;
           const life = phaseAge + attraction * .65 * phaseAge * (1 - phaseAge);
-          const swirl = Math.atan2(star.y, star.x) + cycle * 2.4 + life * 1.3 + life ** 3 * 1.35;
+          const swirl = star.angle + cycle * 2.4 + life * 1.3 + life ** 3 * 1.35;
           // Linger in a broad outer band, then accelerate into the name.
-          const launchRadius = .74 + Math.hypot(star.x, star.y) * .26;
+          const launchRadius = .74 + star.distance * .26;
           const radial = launchRadius * (1 - life ** 4);
           const target = targets[Math.floor(phase * targets.length)];
           const pull = branchMix * life ** 2;
@@ -187,7 +187,7 @@ export function WaterRipples() {
           ctx!.drawImage(starSprite, x - diameter / 2, y - diameter / 2, diameter, diameter);
           continue;
         }
-        const orbit = sweep + drift * (1.3 - .6 * Math.hypot(star.x, star.y));
+        const orbit = sweep + drift * (1.3 - .6 * star.distance);
         const cos = Math.cos(orbit);
         const sin = Math.sin(orbit);
         const depth = 1 + (star.x * sin + star.y * cos) * .19;
@@ -196,12 +196,13 @@ export function WaterRipples() {
         const baseY = centerY + (star.x * sin + star.y * cos) * skyY * spread;
         const dx = baseX - lensX;
         const dy = baseY - lensY;
-        const distance = Math.hypot(dx, dy);
+        const distance = lensStrength > .001 && Math.abs(dx) < reach && Math.abs(dy) < reach
+          ? Math.hypot(dx, dy) : reach;
         const falloff = Math.max(0, 1 - distance / reach) ** 2 * lensStrength;
         const angle = falloff * 1.65;
         const bend = 1 + falloff * 1.25;
-        const x = lensX + (dx * Math.cos(angle) - dy * Math.sin(angle)) * bend;
-        const y = lensY + (dx * Math.sin(angle) + dy * Math.cos(angle)) * bend;
+        const x = !falloff ? baseX : lensX + (dx * Math.cos(angle) - dy * Math.sin(angle)) * bend;
+        const y = !falloff ? baseY : lensY + (dx * Math.sin(angle) + dy * Math.cos(angle)) * bend;
         const brightness = Math.min(1, star.brightness * depth) * arrival;
         const diameter = star.radius * depth * 5;
         ctx!.globalAlpha = brightness;
@@ -220,9 +221,9 @@ export function WaterRipples() {
       } else {
         lastTrailPoint = undefined;
       }
-      while (cursorTrail.length && now - cursorTrail[0].born > 630) cursorTrail.shift();
+      while (cursorTrail.length && now - cursorTrail[0].born > 320) cursorTrail.shift();
       for (const spark of cursorTrail) {
-        const age = (now - spark.born) / 630;
+        const age = (now - spark.born) / 320;
         const diameter = 8 - age * 4;
         const driftX = Math.sin(spark.x * .38 + spark.y * .21) * (4 + age * 12);
         ctx!.globalAlpha = (1 - age) ** 1.6 * (1 - rippleAge);
@@ -317,8 +318,8 @@ export function WaterRipples() {
       skyX = portrait ? Math.max(width * .55, Math.max(centerX, width - centerX) * 1.42) : width * .55;
       skyY = portrait ? Math.max(centerY, height - centerY) * 1.42 : Math.min(height * .52, width * .51);
       if (home) {
-        skyX = Math.min(width * .54, height * .44);
-        skyY = Math.min(height * .46, width * 1.36);
+        skyX = Math.min(width * (portrait ? .465 : .54), height * .44);
+        skyY = Math.min(height * (portrait ? .405 : .46), width * 1.36);
       }
       const glow = background.createRadialGradient(centerX, centerY, 0, centerX, centerY, Math.max(width * .7, skyY));
       const theme = getComputedStyle(document.documentElement);
@@ -332,6 +333,7 @@ export function WaterRipples() {
         const theta = azimuth * Math.PI * 2;
         const radius = .23 + altitude * .77;
         return {
+          angle: theta, distance: radius,
           x: Math.cos(theta) * radius,
           y: Math.sin(theta) * radius,
           radius: .72 + Math.max(0, 6 - magnitude) * .24,
@@ -345,6 +347,7 @@ export function WaterRipples() {
         const theta = rand() * Math.PI * 2;
         const radius = Math.sqrt(rand()); // uniform over the disc
         return {
+          angle: theta, distance: radius,
           x: Math.cos(theta) * radius,
           y: Math.sin(theta) * radius,
           radius: .45 + rand() * .55,
@@ -358,6 +361,12 @@ export function WaterRipples() {
           .map(star => ({ ...star, phase: rand() }));
       }
 
+      // Sample both populations evenly on small displays, preserving their paths and phases.
+      if (Math.min(width, height) <= 600) {
+        const stride = width * height < 400000 ? 3 : 2;
+        stars = stars.filter((_, index) => index % stride === 0);
+      }
+
       cancelAnimationFrame(frame);
       pointer = undefined;
       lensStrength = 0;
@@ -366,9 +375,8 @@ export function WaterRipples() {
 
     function move(event: PointerEvent) {
       if (reducedMotion.matches || (home ? event.pointerType !== "mouse" : event.pointerType === "touch")) return;
-      const bounds = canvas!.getBoundingClientRect();
-      const x = event.clientX - bounds.left;
-      const y = event.clientY - bounds.top;
+      const x = event.clientX;
+      const y = event.clientY;
       if (x >= 0 && x <= width && y >= 0 && y < height) {
         if (!pointer && lensStrength < .01) {
           lensX = x;

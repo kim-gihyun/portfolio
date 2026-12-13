@@ -27,8 +27,8 @@ export function Cursor() {
     };
 
     const tick = () => {
-      ringX += (x - ringX) * .35;
-      ringY += (y - ringY) * .35;
+      ringX += (x - ringX) * .76;
+      ringY += (y - ringY) * .76;
       if (Math.hypot(x - ringX, y - ringY) < .2) {
         ringX = x;
         ringY = y;
@@ -40,6 +40,7 @@ export function Cursor() {
     };
 
     const hide = () => {
+      if (!visible) return;
       visible = false;
       documentRoot.classList.remove("has-glass-cursor");
       root.classList.remove("is-bare", "is-interactive");

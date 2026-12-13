@@ -199,9 +199,3 @@ export function ModelViewer({
     </div>
   );
 }
-
-// Preload the heavier hero models (client only — never during SSR/export build).
-if (typeof window !== "undefined") {
-  useGLTF.preload("/assets/robot.glb");
-  useGLTF.preload("/assets/trolley.glb");
-}

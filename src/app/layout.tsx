@@ -2,7 +2,6 @@ import type { Metadata, Viewport } from "next";
 import { Newsreader } from "next/font/google";
 import Script from "next/script";
 import "./globals.css";
-import { SmoothScroll } from "@/components/providers/SmoothScroll";
 import { Nav } from "@/components/chrome/Nav";
 import { Footer } from "@/components/chrome/Footer";
 import { Preloader } from "@/components/chrome/Preloader";
@@ -65,11 +64,9 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <WaterRipples />
         <Cursor />
         <GkBackdrop />
-        <SmoothScroll>
-          <Nav />
-          <main id="main">{children}</main>
-          <Footer />
-        </SmoothScroll>
+        <Nav />
+        <main id="main">{children}</main>
+        <Footer />
         <Analytics />
       </body>
       {/* GoatCounter — privacy-friendly page-view analytics */}

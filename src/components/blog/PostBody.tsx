@@ -1,7 +1,12 @@
 "use client";
 
 import { Fragment } from "react";
-import { ModelViewer } from "@/components/three/ModelViewer";
+import dynamic from "next/dynamic";
+
+const ModelViewer = dynamic(() => import("@/components/three/ModelViewer").then(m => m.ModelViewer), {
+  ssr: false,
+  loading: () => <div className="model-viewer" role="status">Loading 3D model…</div>,
+});
 
 const MODEL_RE = /<div class="post-model" data-model="([^"]*)" data-rx="([^"]*)"><\/div>/g;
 
