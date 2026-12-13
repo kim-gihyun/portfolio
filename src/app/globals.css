@@ -1946,12 +1946,33 @@ body:has(#shc-widget-panel[aria-modal="true"]) .site-menu { display: none; }
 body:has(.classic-home [data-departing]) .site-menu { opacity: 0; transition: opacity .35s ease-out; }
 
 @media (prefers-reduced-motion: no-preference) {
-  .classic-home .name-destination[data-departing] { animation: branch-ignition .8s ease-out forwards; }
+  .classic-home .name-destination[data-departing] { animation: branch-ignition .45s ease-out forwards; }
+  .cv-record .cv-group {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 460px;
+  }
   .page-arrival:not(:has(.classic-home)) {
-    animation: page-arrival 1.35s cubic-bezier(.42, 0, .42, 1) backwards;
+    animation: page-arrival 1.35s cubic-bezier(.42, 0, .42, 1) var(--arrival-wait, 0ms) backwards;
+  }
+  /* Rasterize only the soft edge. The solid spread covers the viewport corners. */
+  .page-arrival:not(:has(.classic-home))::after {
+    content: "";
+    position: fixed;
+    inset: calc(50% - 10vmax) auto auto calc(50% - 10vmax);
+    width: 20vmax;
+    height: 20vmax;
+    z-index: 100;
+    pointer-events: none;
+    background: radial-gradient(circle closest-side, transparent 50%, var(--bg) 100%);
+    box-shadow: 0 0 0 65vmax var(--bg);
+    opacity: 0;
+    animation: radial-curtain 1.35s cubic-bezier(.42, 0, .42, 1) var(--arrival-wait, 0ms) backwards;
+  }
+  .page-arrival > .page {
+    animation: none;
   }
   body:has(.page-arrival):not(:has(.classic-home)) :is(.site-menu, .gk-backdrop, .footer) {
-    animation: page-chrome-arrival .9s ease-in-out .1s backwards;
+    animation: page-chrome-arrival .9s ease-in-out calc(var(--arrival-wait, 0ms) + .1s) backwards;
   }
 }
 @keyframes branch-ignition {
@@ -1960,14 +1981,24 @@ body:has(.classic-home [data-departing]) .site-menu { opacity: 0; transition: op
   100% { opacity: 0; }
 }
 @keyframes page-arrival {
-  from { clip-path: circle(0 at 50% 50svh); opacity: .36; }
-  to { clip-path: circle(85vmax at 50% 50svh); opacity: 1; }
+  from { opacity: .001; }
+  to { opacity: 1; }
+}
+@keyframes radial-curtain {
+  from { opacity: 1; transform: scale(1); }
+  60% { opacity: 1; }
+  to { opacity: 0; transform: scale(11); }
 }
 @keyframes page-chrome-arrival {
   from { opacity: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
   .classic-home .name-destination { transition: none; }
+}
+
+.page-arrival > .page {
+  font-optical-sizing: none;
+  text-rendering: auto;
 }
 
 /* Compact navigation and touch targets for phones. */

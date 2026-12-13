@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 
 // HYG v4.1 (Astronexus, CC BY-SA 4.0), projected to Seoul's visible hemisphere
@@ -30,7 +30,35 @@ export function WaterRipples() {
   const ref = useRef<HTMLCanvasElement>(null);
   const layer = useRef<HTMLCanvasElement>(null);
   const burst = useRef<{ x: number; y: number; start: number } | null>(null);
-  const home = usePathname() === "/";
+  const renderer = useRef<ReturnType<typeof createStarBatch>>(null);
+  useLayoutEffect(() => {
+    const field = layer.current;
+    renderer.current = field ? createStarBatch(field) : null;
+    return () => {
+      renderer.current?.dispose();
+      renderer.current = null;
+    };
+  }, []);
+  const pathname = usePathname();
+  const [scattering, setScattering] = useState(false);
+  const home = pathname === "/" || scattering;
+  const revealAt = useRef(0);
+
+  useLayoutEffect(() => {
+    if (pathname === "/" || !revealAt.current) return;
+    const delay = Math.max(0, revealAt.current - performance.now());
+    revealAt.current = 0;
+    const body = document.body;
+    body.style.setProperty("--arrival-wait", delay + "ms");
+    const page = document.querySelector<HTMLElement>(".page-arrival");
+    if (page) page.inert = delay > 0;
+    const enable = window.setTimeout(() => { if (page) page.inert = false; }, delay);
+    return () => {
+      clearTimeout(enable);
+      if (page) page.inert = false;
+      body.style.removeProperty("--arrival-wait");
+    };
+  }, [pathname]);
 
   useLayoutEffect(() => {
     const canvas = ref.current;
@@ -38,9 +66,10 @@ export function WaterRipples() {
     if (!canvas || !ctx) return;
 
     const field = layer.current;
-    let batch = field ? createStarBatch(field) : null;
-    let points = new Float32Array(0);
+    let batch = renderer.current;
     let overlayDirty = true;
+    const lineCount = burstSparks.length * 2;
+    const sparks = new Float32Array(burstSparks.length * 4 * 4);
     const scene = document.createElement("canvas");
     const background = scene.getContext("2d")!;
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -50,7 +79,8 @@ export function WaterRipples() {
     let pointer: { x: number; y: number } | undefined;
     const cursorTrail: { x: number; y: number; born: number }[] = [];
     let lastTrailPoint: { x: number; y: number } | undefined;
-    const arrivalPage = home ? null : document.querySelector(".page-arrival");
+    const arrivalEffect = home ? null : document.querySelector(".page-arrival")?.getAnimations()
+      .find(animation => animation instanceof CSSAnimation && animation.animationName === "page-arrival")?.effect;
     let lensStrength = 0;
     // Per-star displacement survives the pointer leaving, then relaxes back to orbit.
     let wake = new Float32Array(0);
@@ -59,7 +89,7 @@ export function WaterRipples() {
     let lensY = 0;
     let dark = true;
     const starSprite = document.createElement("canvas");
-    starSprite.width = starSprite.height = 32;
+    starSprite.width = starSprite.height = 64;
     const sprite = starSprite.getContext("2d")!;
     let enteredAt: number | undefined;
     const entranceDuration = !home && burst.current ? 1600 : 1250;
@@ -67,11 +97,15 @@ export function WaterRipples() {
     let centerY = 0;
     let skyX = 0; // sky-dome radii (px); desktop unchanged, portrait stretched to the far corner
     let skyY = 0;
-    let stars: { x: number; y: number; radius: number; brightness: number; angle: number; distance: number; phase?: number }[] = [];
+    let stars: { x: number; y: number; radius: number; brightness: number; angle: number; distance: number; inner?: boolean; phase?: number }[] = [];
     let branchMix = 0;
     const hoverWeights = new WeakMap<Element, number>();
     let previousFrame: number | undefined;
 
+    // Hold the last five targets while Next swaps the route underneath the burst.
+    let frozen: { link: Element; x: number; y: number; radius: number; focus: number }[] = [];
+    let ignition: HTMLElement | null = null;
+    let handoffTimer = 0;
     function render() {
       frame = 0;
       if (!batch) ctx!.drawImage(scene, 0, 0, width, height);
@@ -90,21 +124,31 @@ export function WaterRipples() {
       previousFrame = now;
       const branchNav = home ? document.getElementById("home-branches") : null;
       const expanded = branchNav?.closest(".classic-home.is-open") != null;
-      const targets = branchNav && !reducedMotion.matches && (expanded || branchMix > .005)
+      const targets = ignition ? frozen : branchNav && !reducedMotion.matches && (expanded || branchMix > .005)
         ? Array.from(branchNav.children, link => {
             const rect = link.getBoundingClientRect();
             return { link, focus: 0, x: rect.left + rect.width / 2, y: rect.top + rect.height / 2, radius: rect.width * .68 };
           })
         : [];
-      const departure = expanded && !reducedMotion.matches
+      const departure = ignition ?? (expanded && !reducedMotion.matches
         ? branchNav?.querySelector<HTMLElement>("[data-departing]")
-        : null;
+        : null);
       if (!departure) branchMix += (Number(expanded) - branchMix) * (1 - Math.exp(-frameTime / 170));
       const rippleX = Number(departure?.dataset.rippleX ?? 0);
       const rippleY = Number(departure?.dataset.rippleY ?? 0);
       const rippleStart = Number(departure?.dataset.rippleStart ?? 0);
       if (departure && burst.current?.start !== rippleStart) {
         burst.current = { x: rippleX, y: rippleY, start: rippleStart };
+        ignition = departure;
+        frozen = targets;
+        const end = rippleStart + Number(departure.dataset.rippleDuration);
+        revealAt.current = end;
+        setScattering(true);
+        handoffTimer = window.setTimeout(() => {
+          ignition = null;
+          frozen = [];
+          setScattering(false);
+        }, Math.max(0, end - now));
       }
       const rippleAge = departure
         ? Math.min(1, Math.max(0, (now - rippleStart) / Number(departure.dataset.rippleDuration)))
@@ -138,9 +182,21 @@ export function WaterRipples() {
       const titleWidth = Math.min(210, Math.max(110, width * .155));
       let wakeIndex = 0;
       let starIndex = 0;
-      let offset = 0;
+
       const skyFade = 1 - Math.min(1, rippleAge / .94) ** 2;
-      for (const star of stars) {
+      if (batch) {
+        const px = pointer?.x ?? lensX;
+        const py = pointer?.y ?? lensY;
+        batch.draw({
+          sky: [centerX, centerY, skyX, skyY],
+          clock: [skyTime, arrival, targets.length ? branchMix : 0, Number(home)],
+          scatter: [rippleX, rippleY, scatterDistance, skyFade],
+          lens: home ? [px, py, Math.max(1, reachPx), lensStrength * (1 - Math.min(1, rippleAge * 5))]
+            : [lensX, lensY, reach, lensStrength],
+          interaction: [Math.max(-15, Math.min(15, px - lensX)), Math.max(-15, Math.min(15, py - lensY)), titleWidth, 0],
+          targets,
+        });
+      } else for (const star of stars) {
         if (home) {
           const phase = star.phase ?? 0;
           const clock = phase + (reducedMotion.matches ? 0 : orbitElapsed / 23000);
@@ -154,7 +210,7 @@ export function WaterRipples() {
           const swirl = star.angle + cycle * 2.4 + life * 1.3 + life ** 3 * 1.35;
           // Linger in a broad outer band, then accelerate into the name.
           const launchRadius = .74 + star.distance * .26;
-          const radial = launchRadius * (1 - life ** 4);
+          const radial = launchRadius * (1 - life ** (star.inner ? 2 : 4));
           // Ease the inward stream toward its destination without translating the rim.
           const pull = branchMix * life ** 5;
           const orbitScale = 1 - pull * .65;
@@ -229,13 +285,6 @@ export function WaterRipples() {
           }
           const alpha = Math.min(1, star.brightness * 2.15) * fade * arrival * skyFade
             * (beacon ? pulse : light) * legibility;
-          if (batch) {
-            points[offset++] = x;
-            points[offset++] = y;
-            points[offset++] = diameter;
-            points[offset++] = alpha;
-            continue;
-          }
           ctx!.globalAlpha = alpha;
           ctx!.drawImage(starSprite, x - diameter / 2, y - diameter / 2, diameter, diameter);
           continue;
@@ -261,7 +310,7 @@ export function WaterRipples() {
         ctx!.globalAlpha = brightness;
         ctx!.drawImage(starSprite, x - diameter / 2, y - diameter / 2, diameter, diameter);
       }
-      batch?.draw(points);
+
       if (expanded && contact && pointer) {
         const previous = lastTrailPoint ?? pointer;
         const dx = pointer.x - previous.x;
@@ -276,7 +325,7 @@ export function WaterRipples() {
         lastTrailPoint = undefined;
       }
       while (cursorTrail.length && now - cursorTrail[0].born > 320) cursorTrail.shift();
-      overlayDirty = cursorTrail.length > 0 || !!burst.current;
+      overlayDirty = cursorTrail.length > 0 || (!batch && !!burst.current) || (!home && lensStrength > .01);
       for (const spark of cursorTrail) {
         const age = (now - spark.born) / 320;
         const diameter = 8 - age * 4;
@@ -291,6 +340,10 @@ export function WaterRipples() {
         if (age >= 1) {
           burst.current = null;
         } else {
+          let line = 0;
+          let point = lineCount * 4;
+          ctx!.strokeStyle = "#bcdfff";
+          ctx!.beginPath();
           for (const spark of burstSparks) {
             const life = (age - spark.delay) / (1 - spark.delay);
             if (life <= 0) continue;
@@ -303,20 +356,34 @@ export function WaterRipples() {
             const y = spray.y + spark.dy * distance;
             const alpha = Math.min(1, life * 22) * (1 - life) ** 1.5;
             const tail = (6 + 20 * spark.reach) * (1 - life);
-            ctx!.globalAlpha = alpha * .33;
-            ctx!.strokeStyle = "#bcdfff";
-            ctx!.beginPath();
-            ctx!.moveTo(x - spark.dx * tail, y - spark.dy * tail);
-            ctx!.lineTo(x, y);
-            ctx!.stroke();
-            ctx!.globalAlpha = alpha;
             const size = spark.size * (1 - life * .4);
-            ctx!.drawImage(starSprite, x - size / 2, y - size / 2, size, size);
+            if (batch) {
+              sparks[line++] = x - spark.dx * tail;
+              sparks[line++] = y - spark.dy * tail;
+              sparks[line++] = 1;
+              sparks[line++] = alpha * .33;
+              sparks[line++] = x;
+              sparks[line++] = y;
+              sparks[line++] = 1;
+              sparks[line++] = alpha * .33;
+              sparks[point++] = x;
+              sparks[point++] = y;
+              sparks[point++] = size;
+              sparks[point++] = alpha;
+            } else {
+              ctx!.moveTo(x - spark.dx * tail, y - spark.dy * tail);
+              ctx!.lineTo(x, y);
+              ctx!.globalAlpha = alpha;
+              ctx!.drawImage(starSprite, x - size / 2, y - size / 2, size, size);
+            }
+          }
+          if (batch) sparks.fill(0, line, lineCount * 4);
+          else {
+            ctx!.globalAlpha = .33 * Math.min(1, age * 22) * (1 - age) ** 1.5;
+            ctx!.stroke();
           }
           // Catch the leading edge of the new page as the outgoing sparks fade.
-          const reveal = arrivalPage?.getAnimations()
-            .find(animation => animation instanceof CSSAnimation && animation.animationName === "page-arrival")
-            ?.effect?.getComputedTiming().progress;
+          const reveal = arrivalEffect?.getComputedTiming().progress;
           if (reveal != null) {
             const radius = Math.max(width, height) * .85 * reveal;
             const strength = Math.sin(Math.PI * reveal) * .68;
@@ -326,10 +393,18 @@ export function WaterRipples() {
               const x = width / 2 + spark.dx * spread;
               const y = height / 2 + spark.dy * spread;
               const size = spark.size * .82;
+              if (batch) {
+                sparks[point++] = x;
+                sparks[point++] = y;
+                sparks[point++] = size;
+                sparks[point++] = strength * spark.reach;
+                continue;
+              }
               ctx!.globalAlpha = strength * spark.reach;
               ctx!.drawImage(starSprite, x - size / 2, y - size / 2, size, size);
             }
           }
+          batch?.sparks(sparks, lineCount, point / 4 - lineCount);
         }
       }
       ctx!.globalAlpha = 1;
@@ -350,9 +425,9 @@ export function WaterRipples() {
       const bounds = canvas!.getBoundingClientRect();
       width = Math.max(1, bounds.width);
       height = Math.max(1, bounds.height);
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      canvas!.width = Math.round(width * dpr);
-      canvas!.height = Math.round(height * dpr);
+      const dpr = Math.min(Math.max(1.5, window.devicePixelRatio || 1), 2.5);
+      if (canvas!.width !== Math.round(width * dpr)) canvas!.width = Math.round(width * dpr);
+      if (canvas!.height !== Math.round(height * dpr)) canvas!.height = Math.round(height * dpr);
       if (!batch) {
         scene.width = canvas!.width;
         scene.height = canvas!.height;
@@ -361,9 +436,10 @@ export function WaterRipples() {
       background.setTransform(dpr, 0, 0, dpr, 0, 0);
 
       dark = document.documentElement.dataset.theme === "dark";
+      sprite.setTransform(2, 0, 0, 2, 0, 0);
       sprite.clearRect(0, 0, 32, 32);
       const starlight = sprite.createRadialGradient(16, 16, 0, 16, 16, 16);
-      if (home && dark) {
+      if ((home || batch) && dark) {
         starlight.addColorStop(0, "#fff");
         starlight.addColorStop(.14, "#f4fbff");
         starlight.addColorStop(.25, "#a8d7ff");
@@ -399,19 +475,31 @@ export function WaterRipples() {
         skyX = Math.min(room, width * .465);
         skyY = portrait ? Math.min(room, width * 1.36) : skyX;
       }
-      const glow = background.createRadialGradient(centerX, centerY, 0, centerX, centerY, Math.max(width * .7, skyY));
-      const theme = getComputedStyle(document.documentElement);
-      glow.addColorStop(0, dark ? theme.getPropertyValue("--sky-core").trim() : "#ffffff");
-      glow.addColorStop(.5, dark ? theme.getPropertyValue("--sky-mid").trim() : "#eef5ff");
-      glow.addColorStop(1, dark ? theme.getPropertyValue("--bg").trim() : "#e1eaf7");
       if (batch && field) {
         batch.resize(width, height, dpr, starSprite);
         field.style.background = `radial-gradient(circle ${Math.max(width * .7, skyY)}px at ${centerX}px ${centerY}px, var(--sky-core), var(--sky-mid), var(--bg))`;
       } else {
+        const glow = background.createRadialGradient(centerX, centerY, 0, centerX, centerY, Math.max(width * .7, skyY));
+        const theme = getComputedStyle(document.documentElement);
+        glow.addColorStop(0, dark ? theme.getPropertyValue("--sky-core").trim() : "#ffffff");
+        glow.addColorStop(.5, dark ? theme.getPropertyValue("--sky-mid").trim() : "#eef5ff");
+        glow.addColorStop(1, dark ? theme.getPropertyValue("--bg").trim() : "#e1eaf7");
         background.fillStyle = glow;
         background.fillRect(0, 0, width, height);
       }
 
+      const stride = Math.min(width, height) > 600 ? 1 : width * height < 400000 ? 3 : 2;
+      if (!batch?.reuse(home, stride, Math.ceil(seoulStars.length * 2 / stride))) {
+        generateStars(stride);
+        batch?.upload(home, stride, stars);
+      }
+      cancelAnimationFrame(frame);
+      pointer = undefined;
+      lensStrength = 0;
+      render();
+    }
+
+    function generateStars(stride: number) {
       stars = seoulStars.map(([azimuth, altitude, magnitude]) => {
         const theta = azimuth * Math.PI * 2;
         const radius = .23 + altitude * .77;
@@ -445,17 +533,24 @@ export function WaterRipples() {
       }
 
       // Sample both populations evenly on small displays, preserving their paths and phases.
-      if (Math.min(width, height) <= 600) {
-        const stride = width * height < 400000 ? 3 : 2;
+      if (stride > 1) {
         stars = stars.filter((_, index) => index % stride === 0);
       }
 
-      if (home) wake = new Float32Array(stars.length * 2);
-      if (batch) points = new Float32Array(stars.length * 4);
-      cancelAnimationFrame(frame);
-      pointer = undefined;
-      lensStrength = 0;
-      render();
+      if (home) {
+        // Keep the original stars and add independent paths after mobile sampling.
+        const count = Math.round(stars.length * 2.5);
+        while (stars.length < count) {
+          stars.push({ ...makeFaintStar(), phase: rand() });
+        }
+        // The extra stream leaves the rim earlier and spends more time near the name.
+        const total = Math.round(count * 1.5);
+        while (stars.length < total) {
+          stars.push({ ...makeFaintStar(), phase: rand(), inner: true });
+        }
+        if (!batch) wake = new Float32Array(stars.length * 2);
+      }
+
     }
 
     function move(event: PointerEvent) {
@@ -480,13 +575,15 @@ export function WaterRipples() {
 
     function fallback() {
       batch?.dispose();
-      batch = null;
+      renderer.current = batch = null;
       resize();
     }
     field?.addEventListener("webglcontextlost", fallback);
     document.addEventListener("visibilitychange", resize);
     window.addEventListener("portfolio:ready", resize);
-    const size = new ResizeObserver(resize);
+    const size = new ResizeObserver(([entry]) => {
+      if (entry.contentRect.width !== width || entry.contentRect.height !== height) resize();
+    });
     const theme = new MutationObserver(resize);
     resize();
     size.observe(canvas);
@@ -499,8 +596,8 @@ export function WaterRipples() {
       cancelAnimationFrame(frame);
       document.removeEventListener("visibilitychange", resize);
       window.removeEventListener("portfolio:ready", resize);
+      clearTimeout(handoffTimer);
       field?.removeEventListener("webglcontextlost", fallback);
-      batch?.dispose();
       size.disconnect();
       theme.disconnect();
       reducedMotion.removeEventListener("change", resize);
@@ -511,7 +608,7 @@ export function WaterRipples() {
   }, [home]);
 
   return <>
-    {home && <canvas ref={layer} className="water-surface" aria-hidden="true" />}
+    <canvas ref={layer} className="water-surface" aria-hidden="true" />
     <canvas ref={ref} className="water-surface" aria-hidden="true" />
   </>;
 }

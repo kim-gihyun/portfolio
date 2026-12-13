@@ -23,8 +23,16 @@ export function ActiveViewer({ project }: { project: Project }) {
         setNearby(true);
       }
     }, { rootMargin: "300px" });
-    observer.observe(element);
-    return () => observer.disconnect();
+    let disposed = false;
+    const start = () => { if (!disposed) observer.observe(element); };
+    const reveal = element.closest(".page-arrival")?.getAnimations()
+      .find(a => a instanceof CSSAnimation && a.animationName === "page-arrival");
+    if (reveal) void reveal.finished.then(start, start);
+    else start();
+    return () => {
+      disposed = true;
+      observer.disconnect();
+    };
   }, []);
   if (!nearby) return <div ref={placeholder} className="pf-canvas" />;
   return (

@@ -1,12 +1,8 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { gsap } from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { cvGroups, skillGroups } from "@/lib/data/cv";
 import { prefersReducedMotion } from "@/lib/theme";
-
-if (typeof window !== "undefined") gsap.registerPlugin(ScrollTrigger);
 
 export function CVTimeline() {
   const root = useRef<HTMLDivElement>(null);
@@ -15,18 +11,19 @@ export function CVTimeline() {
     const el = root.current;
     if (!el || prefersReducedMotion()) return;
 
-    const ctx = gsap.context(() => {
-      el.querySelectorAll<HTMLElement>(".cv-entry").forEach((entry) => {
-        gsap.from(entry, {
-          y: 30,
-          duration: 0.9,
-          ease: "expo.out",
-          scrollTrigger: { trigger: entry, start: "top 86%", once: true },
-        });
-      });
-    }, el);
-
-    return () => ctx.revert();
+    // The radial page reveal already animates visible entries. Only animate new rows on scroll.
+    const observer = new IntersectionObserver(entries => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        observer.unobserve(entry.target);
+        if (entry.boundingClientRect.top > window.innerHeight * .7) {
+          entry.target.animate([{ transform: "translateY(30px)" }, { transform: "translateY(0)" }],
+            { duration: 900, easing: "cubic-bezier(.16,1,.3,1)" });
+        }
+      }
+    }, { rootMargin: "0px 0px -14% 0px" });
+    el.querySelectorAll(".cv-entry").forEach(entry => observer.observe(entry));
+    return () => observer.disconnect();
   }, []);
 
   return (
@@ -48,7 +45,7 @@ export function CVTimeline() {
                     <div className="cv-what-head">
                       {e.logo && (
                         // eslint-disable-next-line @next/next/no-img-element
-                        <img src={e.logo} alt="" className="cv-logo" loading="lazy" />
+                        <img src={e.logo} alt="" className="cv-logo" loading="lazy" decoding="async" />
                       )}
                       <div>
                         <h3>{e.title}</h3>

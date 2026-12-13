@@ -5,6 +5,27 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type CSSProperties, type MouseEvent } from "react";
 import { navItems } from "@/lib/data/profile";
 
+// Decode just the selected page's first image during the outgoing burst.
+const leadImages: Record<string, string> = {
+  "/cv": "/assets/hku-eng.png",
+  "/portfolio": "/assets/laidlaw/poster-preview.webp",
+  "/research": "/assets/laidlaw/poster-preview.webp",
+  "/about": "/assets/profile-1440.webp",
+  "/personal": "/assets/blue-marble.webp",
+};
+
+let prepared: HTMLImageElement | undefined;
+function prepareImage(href: string) {
+  const source = leadImages[href];
+  if (!source || prepared?.getAttribute("src") === source) return;
+  const image = new Image();
+  prepared = image;
+  image.src = source;
+  void image.decode().catch(() => {
+    if (prepared === image) prepared = undefined;
+  });
+}
+
 const branches = navItems.filter(item => item.href !== "/");
 
 export function HomeHero() {
@@ -13,7 +34,10 @@ export function HomeHero() {
   const [ready, setReady] = useState(false);
   const [departing, setDeparting] = useState<{ href: string; x: number; y: number; startedAt: number; duration: number }>();
   const cancelDeparture = useRef<() => void>(null);
-  useEffect(() => () => cancelDeparture.current?.(), []);
+  useEffect(() => () => {
+    cancelDeparture.current?.();
+    prepared = undefined;
+  }, []);
   useEffect(() => {
     const delay = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 280;
     const timer = window.setTimeout(() => setReady(open), open ? delay : 0);
@@ -31,10 +55,12 @@ export function HomeHero() {
     const x = bounds.left + bounds.width / 2;
     const y = bounds.top + bounds.height / 2;
     const duration = 860;
-    const startedAt = performance.now();
+    const startedAt = event.timeStamp;
 
     setDeparting({ href, x, y, startedAt, duration });
-    const navigate = window.setTimeout(() => router.push(href), duration);
+    prepareImage(href);
+    // The particle layer lives outside the route and can finish over the next page.
+    const navigate = window.setTimeout(() => router.push(href), duration * .55);
     const recover = window.setTimeout(() => {
       cancelDeparture.current?.();
       cancelDeparture.current = null;
@@ -75,6 +101,8 @@ export function HomeHero() {
           return <Link key={href} href={href} className="name-destination" data-departing={departure ? "true" : undefined}
             data-ripple-x={departure?.x} data-ripple-y={departure?.y}
             data-ripple-start={departure?.startedAt} data-ripple-duration={departure?.duration}
+            onPointerEnter={event => { if (event.pointerType === "mouse") prepareImage(href); }}
+            onFocus={() => prepareImage(href)}
             onClick={event => followBranch(event, href)} style={{
             "--pentagon-x": Math.sin(angle),
             "--pentagon-y": -Math.cos(angle),

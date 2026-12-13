@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { createEarthSurface } from "./earthSurface";
 import { places, type Place } from "@/lib/data/travel";
 
 type Vec = [number, number, number];
@@ -71,6 +72,11 @@ export function FlightGlobe({ place, tracking, focusCity, onArrival, onPreview }
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const position = useRef(0);
+  const earthRenderer = useRef<ReturnType<typeof createEarthSurface>>(null);
+  useEffect(() => () => {
+    earthRenderer.current?.dispose();
+    earthRenderer.current = null;
+  }, []);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -92,19 +98,34 @@ export function FlightGlobe({ place, tracking, focusCity, onArrival, onPreview }
     let globe: ImageData | undefined;
     let visiblePixels: { offset: number; x: number; y: number; z: number; light: number }[] = [];
     const image = new Image();
-    image.onload = () => {
+    function loadFallback() {
       const source = document.createElement("canvas");
       source.width = image.naturalWidth;
       source.height = image.naturalHeight;
       const sourceContext = source.getContext("2d")!;
       sourceContext.drawImage(image, 0, 0);
       texture = sourceContext.getImageData(0, 0, source.width, source.height);
+    }
+    image.onload = () => {
+      earthRenderer.current ??= createEarthSurface(image);
+      if (!earthRenderer.current) loadFallback();
       sync();
     };
-    image.src = "/assets/blue-marble.webp";
+    if (!earthRenderer.current) image.src = "/assets/blue-marble.webp";
     if (tracking && position.current >= legs.length) position.current = 0;
 
     function drawEarth(cx: number, cy: number, radius: number, east: Vec, north: Vec, center: Vec) {
+      if (earthRenderer.current) {
+        const frame = earthRenderer.current.render(Math.ceil(radius * 2 * Math.min(window.devicePixelRatio, 2)), east, north, center);
+        if (frame) {
+          ctx.drawImage(frame, cx-radius, cy-radius, radius*2, radius*2);
+          return;
+        }
+        earthRenderer.current.dispose();
+        earthRenderer.current = null;
+        if (image.naturalWidth) loadFallback();
+        else image.src = "/assets/blue-marble.webp";
+      }
       if (!texture) return;
       const size = Math.max(2, Math.min(460, Math.ceil(radius * 2)));
       if (sphere.width !== size || !globe) {
@@ -144,7 +165,7 @@ export function FlightGlobe({ place, tracking, focusCity, onArrival, onPreview }
     }
 
     function draw(time: number) {
-      if (tracking && !motion.matches && time - lastDraw < 32) {
+      if (!earthRenderer.current && tracking && !motion.matches && time - lastDraw < 32) {
         frame = requestAnimationFrame(draw);
         return;
       }
@@ -199,7 +220,7 @@ export function FlightGlobe({ place, tracking, focusCity, onArrival, onPreview }
       ctx.stroke();
       ctx.save();
       ctx.clip();
-      if (texture) {
+      if (earthRenderer.current || texture) {
         drawEarth(cx, cy, radius, east, north, center);
       } else {
         ctx.globalAlpha = .75;
@@ -283,7 +304,7 @@ export function FlightGlobe({ place, tracking, focusCity, onArrival, onPreview }
       cancelAnimationFrame(frame);
       previous = undefined;
       lastDraw = -Infinity;
-      if (width && height) draw(performance.now());
+      if (visible && !document.hidden && width && height) draw(performance.now());
     }
 
     function movePointer(event: PointerEvent) {
@@ -314,14 +335,24 @@ export function FlightGlobe({ place, tracking, focusCity, onArrival, onPreview }
       visible = entry.isIntersecting;
       sync();
     });
-    layout.observe(canvas);
-    visibility.observe(canvas);
+    // Delay the CPU-intensive globe projection until the radial entrance finishes.
+    let disposed = false;
+    const start = () => {
+      if (disposed) return;
+      layout.observe(canvas);
+      visibility.observe(canvas);
+    };
+    const reveal = canvas.closest(".page-arrival")?.getAnimations()
+      .find(a => a instanceof CSSAnimation && a.animationName === "page-arrival");
+    if (reveal) void reveal.finished.then(start, start);
+    else start();
     canvas.addEventListener("pointermove", movePointer);
     canvas.addEventListener("pointerleave", clearPointer);
     motion.addEventListener("change", sync);
     document.addEventListener("visibilitychange", sync);
     return () => {
       cancelAnimationFrame(frame);
+      disposed = true;
       layout.disconnect();
       visibility.disconnect();
       image.onload = null;
