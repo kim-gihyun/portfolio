@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 
 // HYG v4.1 (Astronexus, CC BY-SA 4.0), projected to Seoul's visible hemisphere
 // on 2006-11-06 at 22:00 KST. https://github.com/astronexus/HYG-Database
-import { createStarBatch } from "./starBatch";
+import { skyRenderer } from "./skyRenderer";
 import seoulStars from "./seoul-stars.json";
 
 let burstSeed = 829;
@@ -28,15 +28,22 @@ const burstSparks = Array.from({ length: 680 }, (_, index) => {
 
 export function WaterRipples() {
   const ref = useRef<HTMLCanvasElement>(null);
-  const layer = useRef<HTMLCanvasElement>(null);
+  const layer = useRef<HTMLCanvasElement | null>(null);
   const burst = useRef<{ x: number; y: number; start: number } | null>(null);
-  const renderer = useRef<ReturnType<typeof createStarBatch>>(null);
+  const renderer = useRef<ReturnType<typeof skyRenderer>>(null);
   useLayoutEffect(() => {
-    const field = layer.current;
-    renderer.current = field ? createStarBatch(field) : null;
+    // A transferred canvas cannot be transferred again during React remounts.
+    const field = document.createElement("canvas");
+    field.className = "water-surface";
+    field.setAttribute("aria-hidden", "true");
+    ref.current?.before(field);
+    layer.current = field;
+    renderer.current = skyRenderer(field);
     return () => {
       renderer.current?.dispose();
       renderer.current = null;
+      field.remove();
+      layer.current = null;
     };
   }, []);
   const pathname = usePathname();
@@ -100,6 +107,9 @@ export function WaterRipples() {
     let stars: { x: number; y: number; radius: number; brightness: number; angle: number; distance: number; inner?: boolean; phase?: number }[] = [];
     let branchMix = 0;
     const hoverWeights = new WeakMap<Element, number>();
+    let parallaxX = 0, parallaxY = 0;
+    let fastFrames = 0;
+    let resolution = 1, samples = 0, slow = 0, stable = 0;
     let previousFrame: number | undefined;
 
     // Hold the last five targets while Next swaps the route underneath the burst.
@@ -187,7 +197,29 @@ export function WaterRipples() {
       if (batch) {
         const px = pointer?.x ?? lensX;
         const py = pointer?.y ?? lensY;
+        const easing = 1 - Math.exp(-frameTime / 205);
+        const strength = contact ? 1 : 0;
+        parallaxX += ((px / width - .5) * 10 * strength - parallaxX) * easing;
+        parallaxY += ((py / height - .5) * 7 * strength - parallaxY) * easing;
+        // Ignore startup, navigation, and isolated stalls. Step up slowly after recovery.
+        if (arrival === 1 && !departure && frameTime > 0 && frameTime < 48) {
+          samples++;
+          if (frameTime < 10) fastFrames = Math.min(30, fastFrames + 1);
+          if (frameTime > (fastFrames >= 30 ? 12 : 19)) slow++;
+          if (samples === 100) {
+            stable = slow < 3 ? stable + 1 : 0;
+            const next = slow > 16 ? Math.max(.7, resolution - .1)
+              : stable >= 4 ? Math.min(1, resolution + .1) : resolution;
+            samples = slow = 0;
+            if (resolution !== next) {
+              resolution = next;
+              stable = 0;
+              batch.resize(width, height, starDpr() * resolution, starSprite);
+            }
+          }
+        }
         batch.draw({
+          parallax: [parallaxX, parallaxY],
           sky: [centerX, centerY, skyX, skyY],
           clock: [skyTime, arrival, targets.length ? branchMix : 0, Number(home)],
           scatter: [rippleX, rippleY, scatterDistance, skyFade],
@@ -421,11 +453,12 @@ export function WaterRipples() {
       if (!reducedMotion.matches && !document.hidden) frame = requestAnimationFrame(render);
     }
 
+    function starDpr() { return Math.min(Math.max(1.5, window.devicePixelRatio || 1), 2.5); }
     function resize() {
       const bounds = canvas!.getBoundingClientRect();
       width = Math.max(1, bounds.width);
       height = Math.max(1, bounds.height);
-      const dpr = Math.min(Math.max(1.5, window.devicePixelRatio || 1), 2.5);
+      const dpr = starDpr();
       if (canvas!.width !== Math.round(width * dpr)) canvas!.width = Math.round(width * dpr);
       if (canvas!.height !== Math.round(height * dpr)) canvas!.height = Math.round(height * dpr);
       if (!batch) {
@@ -476,7 +509,7 @@ export function WaterRipples() {
         skyY = portrait ? Math.min(room, width * 1.36) : skyX;
       }
       if (batch && field) {
-        batch.resize(width, height, dpr, starSprite);
+        batch.resize(width, height, dpr * resolution, starSprite);
         field.style.background = `radial-gradient(circle ${Math.max(width * .7, skyY)}px at ${centerX}px ${centerY}px, var(--sky-core), var(--sky-mid), var(--bg))`;
       } else {
         const glow = background.createRadialGradient(centerX, centerY, 0, centerX, centerY, Math.max(width * .7, skyY));
@@ -608,7 +641,6 @@ export function WaterRipples() {
   }, [home]);
 
   return <>
-    <canvas ref={layer} className="water-surface" aria-hidden="true" />
     <canvas ref={ref} className="water-surface" aria-hidden="true" />
   </>;
 }

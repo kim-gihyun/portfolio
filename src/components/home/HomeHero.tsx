@@ -30,6 +30,16 @@ const branches = navItems.filter(item => item.href !== "/");
 
 export function HomeHero() {
   const router = useRouter();
+  const prefetched = useRef(new Set<string>());
+  function anticipate(href: string) {
+    const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
+    if (connection?.saveData) return;
+    if (!prefetched.current.has(href)) {
+      prefetched.current.add(href);
+      router.prefetch(href);
+    }
+    prepareImage(href);
+  }
   const [open, setOpen] = useState(false);
   const [ready, setReady] = useState(false);
   const [departing, setDeparting] = useState<{ href: string; x: number; y: number; startedAt: number; duration: number }>();
@@ -82,6 +92,17 @@ export function HomeHero() {
     <div className="name-scene shell" onPointerMove={e => {
       if (!open || e.pointerType !== "mouse") return;
       const rect = e.currentTarget.getBoundingClientRect();
+      if (ready && !departing) {
+        const links = e.currentTarget.querySelectorAll(".name-destination");
+        for (let i = 0; i < links.length; i++) {
+          const box = links[i].getBoundingClientRect();
+          if (Math.hypot(e.clientX - box.left - box.width / 2, e.clientY - box.top - box.height / 2)
+            < box.width / 2 + 48) {
+            anticipate(branches[i].href);
+            break;
+          }
+        }
+      }
       const x = e.clientX - rect.left;
       const y = e.clientY - rect.top;
       if (!(e.target as HTMLElement).closest(".name-destination")
@@ -91,18 +112,22 @@ export function HomeHero() {
     }}>
       <div className="name-core">
         <h1><button className="name-trigger" aria-label="Gihyun Kim" aria-expanded={open} aria-controls="home-branches" onPointerEnter={event => { if (event.pointerType === "mouse") setOpen(true); }} onFocus={e => { if (e.currentTarget.matches(":focus-visible")) setOpen(true); }} onClick={() => setOpen(true)}>
-          <span className="name-full" aria-hidden>Gihyun <em>Kim</em></span><span className="name-monogram" aria-hidden>GK</span>
+          <span className="name-full" aria-hidden>{Array.from("Gihyun Kim", (letter, i) =>
+            <span key={i} className="name-letter" style={{ animationDelay: i * 39 + "ms" }}>
+              {letter === " " ? "\u00a0" : letter}
+            </span>) }</span><span className="name-monogram" aria-hidden>GK</span>
         </button></h1>
       </div>
       <nav id="home-branches" className="name-destinations" aria-label="My work and interests" inert={!departing && (!open || !ready)}>
         {branches.map(({ label, href }, index) => {
           const angle = index * 2 * Math.PI / branches.length;
           const departure = departing?.href === href ? departing : undefined;
-          return <Link key={href} href={href} className="name-destination" data-departing={departure ? "true" : undefined}
+          return <Link key={href} href={href} prefetch={false} className="name-destination" data-departing={departure ? "true" : undefined}
             data-ripple-x={departure?.x} data-ripple-y={departure?.y}
             data-ripple-start={departure?.startedAt} data-ripple-duration={departure?.duration}
-            onPointerEnter={event => { if (event.pointerType === "mouse") prepareImage(href); }}
-            onFocus={() => prepareImage(href)}
+            onPointerEnter={event => { if (event.pointerType === "mouse") anticipate(href); }}
+            onFocus={() => anticipate(href)}
+            onTouchStart={() => anticipate(href)}
             onClick={event => followBranch(event, href)} style={{
             "--pentagon-x": Math.sin(angle),
             "--pentagon-y": -Math.cos(angle),
