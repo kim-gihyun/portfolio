@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 
 // HYG v4.1 (Astronexus, CC BY-SA 4.0), projected to Seoul's visible hemisphere
 // on 2006-11-06 at 22:00 KST. https://github.com/astronexus/HYG-Database
+import { createStarBatch } from "./starBatch";
 import seoulStars from "./seoul-stars.json";
 
 let burstSeed = 829;
@@ -27,6 +28,7 @@ const burstSparks = Array.from({ length: 680 }, (_, index) => {
 
 export function WaterRipples() {
   const ref = useRef<HTMLCanvasElement>(null);
+  const layer = useRef<HTMLCanvasElement>(null);
   const burst = useRef<{ x: number; y: number; start: number } | null>(null);
   const home = usePathname() === "/";
 
@@ -35,6 +37,10 @@ export function WaterRipples() {
     const ctx = canvas?.getContext("2d");
     if (!canvas || !ctx) return;
 
+    const field = layer.current;
+    let batch = field ? createStarBatch(field) : null;
+    let points = new Float32Array(0);
+    let overlayDirty = true;
     const scene = document.createElement("canvas");
     const background = scene.getContext("2d")!;
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -46,6 +52,9 @@ export function WaterRipples() {
     let lastTrailPoint: { x: number; y: number } | undefined;
     const arrivalPage = home ? null : document.querySelector(".page-arrival");
     let lensStrength = 0;
+    // Per-star displacement survives the pointer leaving, then relaxes back to orbit.
+    let wake = new Float32Array(0);
+    let wakeUntil = 0;
     let lensX = 0;
     let lensY = 0;
     let dark = true;
@@ -60,14 +69,13 @@ export function WaterRipples() {
     let skyY = 0;
     let stars: { x: number; y: number; radius: number; brightness: number; angle: number; distance: number; phase?: number }[] = [];
     let branchMix = 0;
-    let hoverMix = 0;
-    let hoverX = 0;
-    let hoverY = 0;
+    const hoverWeights = new WeakMap<Element, number>();
     let previousFrame: number | undefined;
 
     function render() {
       frame = 0;
-      ctx!.drawImage(scene, 0, 0, width, height);
+      if (!batch) ctx!.drawImage(scene, 0, 0, width, height);
+      else if (overlayDirty) ctx!.clearRect(0, 0, width, height);
       lensStrength += ((pointer ? 1 : 0) - lensStrength) * .19;
       if (pointer) {
         lensX += (pointer.x - lensX) * .6;
@@ -85,7 +93,7 @@ export function WaterRipples() {
       const targets = branchNav && !reducedMotion.matches && (expanded || branchMix > .005)
         ? Array.from(branchNav.children, link => {
             const rect = link.getBoundingClientRect();
-            return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+            return { link, focus: 0, x: rect.left + rect.width / 2, y: rect.top + rect.height / 2, radius: rect.width * .68 };
           })
         : [];
       const departure = expanded && !reducedMotion.matches
@@ -105,14 +113,11 @@ export function WaterRipples() {
       const scatterDistance = radialReach * (1 - (1 - rippleAge) ** 2);
       const hovered = expanded && !departure ? branchNav?.querySelector(".name-destination:hover") : null;
       const hoverEase = 1 - Math.exp(-frameTime / 90);
-      if (hovered && targets.length) {
-        const rect = hovered.getBoundingClientRect();
-        const x = rect.left + rect.width / 2;
-        const y = rect.top + rect.height / 2;
-        hoverX += (x - hoverX) * (hoverMix < .01 ? 1 : hoverEase);
-        hoverY += (y - hoverY) * (hoverMix < .01 ? 1 : hoverEase);
+      for (const target of targets) {
+        const previous = hoverWeights.get(target.link) ?? 0;
+        target.focus = departure ? previous : previous + (Number(target.link === hovered) - previous) * hoverEase;
+        hoverWeights.set(target.link, target.focus);
       }
-      if (!departure) hoverMix += (Number(Boolean(hovered)) - hoverMix) * hoverEase;
       const { siteReveal, siteReady } = document.documentElement.dataset;
       const ready = siteReveal === "true" || siteReady === "true";
       if (ready && enteredAt === undefined) enteredAt = now;
@@ -123,39 +128,47 @@ export function WaterRipples() {
       const drift = reducedMotion.matches ? 0 : elapsed / 27000;
       const sweep = reducedMotion.matches ? 0 : -(1 - arrival) * .75;
       const reach = Math.min(140, width * .25);
-      const ring = home && !departure && lensStrength > .01
-        ? document.querySelector(".has-glass-cursor .glass-cursor:is(.is-bare, .is-interactive) .glass-cursor-ring")?.getBoundingClientRect()
-        : undefined;
-      const ringX = ring ? ring.left + ring.width / 2 : 0;
-      const ringY = ring ? ring.top + ring.height / 2 : 0;
-      const ringRadius = ring ? ring.width * 1.25 : 0;
-      const ringBand = ringRadius * .3125;
+      const contact = home && !departure && pointer && !reducedMotion.matches;
+      if (contact) wakeUntil = now + 700;
+      const wakeActive = home && now < wakeUntil && !reducedMotion.matches;
+      const reachPx = Math.min(94, skyX * .29);
+      const follow = 1 - Math.exp(-frameTime / 35);
+      const release = Math.exp(-frameTime / 115);
+      const skyTime = reducedMotion.matches ? 0 : orbitElapsed * .001;
+      const titleWidth = Math.min(210, Math.max(110, width * .155));
+      let wakeIndex = 0;
+      let starIndex = 0;
+      let offset = 0;
+      const skyFade = 1 - Math.min(1, rippleAge / .94) ** 2;
       for (const star of stars) {
         if (home) {
           const phase = star.phase ?? 0;
           const clock = phase + (reducedMotion.matches ? 0 : orbitElapsed / 23000);
           const cycle = Math.floor(clock);
           const phaseAge = clock - cycle;
-          // Keep some stars on their original paths while a second stream responds to hover.
-          const attraction = phase * 17 % 1 < .65 ? hoverMix : 0;
+          // Assign branches independently of orbital age, including after mobile sampling.
+          const target = targets.length ? targets[starIndex % targets.length] : undefined;
+          starIndex++;
+          const attraction = target?.focus ?? 0;
           const life = phaseAge + attraction * .65 * phaseAge * (1 - phaseAge);
           const swirl = star.angle + cycle * 2.4 + life * 1.3 + life ** 3 * 1.35;
           // Linger in a broad outer band, then accelerate into the name.
           const launchRadius = .74 + star.distance * .26;
           const radial = launchRadius * (1 - life ** 4);
-          const target = targets[Math.floor(phase * targets.length)];
-          const pull = branchMix * life ** 2;
+          // Ease the inward stream toward its destination without translating the rim.
+          const pull = branchMix * life ** 5;
+          const orbitScale = 1 - pull * .65;
           const targetX = target?.x ?? centerX;
           const targetY = target?.y ?? centerY;
           const orbitX = Math.cos(swirl) * skyX * radial;
           const orbitY = Math.sin(swirl) * skyY * radial;
-          const baseX = centerX + orbitX + (targetX - centerX) * pull;
-          const baseY = centerY + orbitY + (targetY - centerY) * pull;
+          const baseX = centerX + orbitX * orbitScale + (targetX - centerX) * pull;
+          const baseY = centerY + orbitY * orbitScale + (targetY - centerY) * pull;
           // Keep the broad orbit at launch, then draw a tight arc into the hovered branch.
           const approach = Math.min(1, Math.max(0, (life - .22) / .62));
           const focus = attraction * branchMix * approach ** 2 * (3 - 2 * approach);
-          let x = baseX + (hoverX + orbitX * .24 - baseX) * focus;
-          let y = baseY + (hoverY + orbitY * .24 - baseY) * focus;
+          let x = baseX + (targetX + orbitX * .24 - baseX) * focus;
+          let y = baseY + (targetY + orbitY * .24 - baseY) * focus;
           if (departure) {
             const dx = x - rippleX;
             const dy = y - rippleY;
@@ -167,23 +180,63 @@ export function WaterRipples() {
             x += directionX * displacement;
             y += directionY * displacement;
           }
-          if (ring) {
-            const dx = x - ringX;
-            const dy = y - ringY;
-            const outerReach = ringRadius + ringBand;
-            if (Math.abs(dx) < outerReach && Math.abs(dy) < outerReach) {
-              const distance = Math.hypot(dx, dy);
-              const bend = Math.max(0, 1 - Math.abs(distance - ringRadius) / ringBand) ** 2 * lensStrength;
-              x += (dx * .14 - dy * .12) * bend;
-              y += (dy * .14 + dx * .12) * bend;
+          if (wakeActive) {
+            const index = wakeIndex;
+            wakeIndex += 2;
+            let ox = wake[index] * release;
+            let oy = wake[index + 1] * release;
+            if (contact && pointer) {
+              const dx = x - pointer.x;
+              const dy = y - pointer.y;
+              const d2 = dx * dx + dy * dy;
+              if (d2 < reachPx * reachPx) {
+                const weight = (1 - d2 / (reachPx * reachPx)) ** 3;
+                const push = weight * 1.4 * lensStrength;
+                // Let the moving pointer carry a little stardust along its direction.
+                const driftX = Math.max(-15, Math.min(15, pointer.x - lensX));
+                const driftY = Math.max(-15, Math.min(15, pointer.y - lensY));
+                ox += ((dx + driftX) * push - ox) * follow;
+                oy += ((dy + driftY) * push - oy) * follow;
+              }
             }
+            wake[index] = ox;
+            wake[index + 1] = oy;
+            const settle = 1 - Math.min(1, rippleAge * 5);
+            x += ox * settle;
+            // Keep the cursor wake from pushing the upper rim into the menu.
+            const headroom = Math.max(0, y - (centerY - skyY));
+            y += oy * settle * (oy < 0 ? Math.min(1, headroom / 40) : 1);
           }
           const fade = Math.min(1, life * 12, (1 - life) * 8);
           const edge = Math.min(1, Math.max(0, (radial - .56) / .24));
-          // Grow the luminous area at the edge without clipping the white cores.
-          const diameter = star.radius * 7.1 * Math.sqrt(1 + 2 * edge);
-          const skyFade = 1 - Math.min(1, rippleAge / .94) ** 2;
-          ctx!.globalAlpha = Math.min(1, star.brightness * 1.9) * fade * arrival * skyFade;
+          // Broad spiral lanes turn slowly through the existing particle paths.
+          const lane = .5 + .5 * Math.cos(3 * swirl + 9 * radial - skyTime * .11);
+          const light = .46 + .54 * lane * lane;
+          const beacon = star.radius > 1.24;
+          const pulse = beacon ? .88 + .12 * Math.sin(skyTime * (1.2 + phase) + phase * 74) : 1;
+          const diameter = Math.min(2, star.radius) * (beacon ? 9.4 : 6.1)
+            * Math.sqrt(1 + edge * 1.45) * pulse;
+          // Clear the type softly, then move the clear area to the active label.
+          const textX = (x - centerX) / titleWidth;
+          const textY = (y - centerY) / 64;
+          const quiet = Math.min(1, textX * textX + textY * textY);
+          let legibility = 1 - .86 * (1 - quiet) * (1 - branchMix);
+          for (const label of targets) {
+            const dy = (y - label.y) / 34;
+            if (Math.abs(dy) >= 1) continue;
+            const dx = (x - label.x) / label.radius;
+            legibility *= 1 - .94 * branchMix * Math.max(0, 1 - dx * dx - dy * dy);
+          }
+          const alpha = Math.min(1, star.brightness * 2.15) * fade * arrival * skyFade
+            * (beacon ? pulse : light) * legibility;
+          if (batch) {
+            points[offset++] = x;
+            points[offset++] = y;
+            points[offset++] = diameter;
+            points[offset++] = alpha;
+            continue;
+          }
+          ctx!.globalAlpha = alpha;
           ctx!.drawImage(starSprite, x - diameter / 2, y - diameter / 2, diameter, diameter);
           continue;
         }
@@ -208,7 +261,8 @@ export function WaterRipples() {
         ctx!.globalAlpha = brightness;
         ctx!.drawImage(starSprite, x - diameter / 2, y - diameter / 2, diameter, diameter);
       }
-      if (expanded && !departure && pointer && ring) {
+      batch?.draw(points);
+      if (expanded && contact && pointer) {
         const previous = lastTrailPoint ?? pointer;
         const dx = pointer.x - previous.x;
         const dy = pointer.y - previous.y;
@@ -222,6 +276,7 @@ export function WaterRipples() {
         lastTrailPoint = undefined;
       }
       while (cursorTrail.length && now - cursorTrail[0].born > 320) cursorTrail.shift();
+      overlayDirty = cursorTrail.length > 0 || !!burst.current;
       for (const spark of cursorTrail) {
         const age = (now - spark.born) / 320;
         const diameter = 8 - age * 4;
@@ -296,38 +351,66 @@ export function WaterRipples() {
       width = Math.max(1, bounds.width);
       height = Math.max(1, bounds.height);
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      canvas!.width = scene.width = Math.round(width * dpr);
-      canvas!.height = scene.height = Math.round(height * dpr);
+      canvas!.width = Math.round(width * dpr);
+      canvas!.height = Math.round(height * dpr);
+      if (!batch) {
+        scene.width = canvas!.width;
+        scene.height = canvas!.height;
+      }
       ctx!.setTransform(dpr, 0, 0, dpr, 0, 0);
       background.setTransform(dpr, 0, 0, dpr, 0, 0);
 
       dark = document.documentElement.dataset.theme === "dark";
       sprite.clearRect(0, 0, 32, 32);
       const starlight = sprite.createRadialGradient(16, 16, 0, 16, 16, 16);
-      starlight.addColorStop(0, dark ? "#f3f9ff" : "#174b92");
-      starlight.addColorStop(.24, dark ? "#d5ebff" : "#286dbc");
-      starlight.addColorStop(.42, "rgba(91,175,255,.26)");
+      if (home && dark) {
+        starlight.addColorStop(0, "#fff");
+        starlight.addColorStop(.14, "#f4fbff");
+        starlight.addColorStop(.25, "#a8d7ff");
+        starlight.addColorStop(.37, "rgba(105,174,255,.42)");
+        starlight.addColorStop(.62, "rgba(76,127,255,.12)");
+      } else {
+        starlight.addColorStop(0, dark ? "#f3f9ff" : "#174b92");
+        starlight.addColorStop(.24, dark ? "#d5ebff" : "#286dbc");
+        starlight.addColorStop(.42, "rgba(91,175,255,.26)");
+      }
       starlight.addColorStop(1, "rgba(91,175,255,0)");
       sprite.fillStyle = starlight;
       sprite.fillRect(0, 0, 32, 32);
-      const name = document.querySelector(".name-trigger")?.getBoundingClientRect();
-      centerX = name ? name.left + name.width / 2 - bounds.left : width / 2;
-      centerY = name ? name.top + name.height / 2 - bounds.top : height / 2;
+      // The name slides in on load. Anchor to the stationary section instead.
+      const homeBounds = home ? document.querySelector(".classic-home")?.getBoundingClientRect() : null;
+      centerX = homeBounds ? homeBounds.left + homeBounds.width / 2 - bounds.left : width / 2;
+      centerY = homeBounds ? homeBounds.top + homeBounds.height / 2 - bounds.top : height / 2;
       // On a portrait phone the dome was a ~200px disc floating in black: reach the farthest corner
       const portrait = height > width;
       skyX = portrait ? Math.max(width * .55, Math.max(centerX, width - centerX) * 1.42) : width * .55;
       skyY = portrait ? Math.max(centerY, height - centerY) * 1.42 : Math.min(height * .52, width * .51);
       if (home) {
-        skyX = Math.min(width * (portrait ? .465 : .54), height * .44);
-        skyY = Math.min(height * (portrait ? .405 : .46), width * 1.36);
+        // Measure the text line, excluding the menu's generous touch padding.
+        const menu = document.querySelector(".site-menu");
+        const line = document.createRange();
+        let textBottom = 0;
+        menu?.querySelectorAll("a").forEach(link => {
+          line.selectNodeContents(link);
+          textBottom = Math.max(textBottom, line.getBoundingClientRect().bottom);
+        });
+        const clearance = (textBottom || 44) - bounds.top + 14;
+        const room = Math.max(1, Math.min(centerY - clearance, height - centerY - 14));
+        skyX = Math.min(room, width * .465);
+        skyY = portrait ? Math.min(room, width * 1.36) : skyX;
       }
       const glow = background.createRadialGradient(centerX, centerY, 0, centerX, centerY, Math.max(width * .7, skyY));
       const theme = getComputedStyle(document.documentElement);
       glow.addColorStop(0, dark ? theme.getPropertyValue("--sky-core").trim() : "#ffffff");
       glow.addColorStop(.5, dark ? theme.getPropertyValue("--sky-mid").trim() : "#eef5ff");
       glow.addColorStop(1, dark ? theme.getPropertyValue("--bg").trim() : "#e1eaf7");
-      background.fillStyle = glow;
-      background.fillRect(0, 0, width, height);
+      if (batch && field) {
+        batch.resize(width, height, dpr, starSprite);
+        field.style.background = `radial-gradient(circle ${Math.max(width * .7, skyY)}px at ${centerX}px ${centerY}px, var(--sky-core), var(--sky-mid), var(--bg))`;
+      } else {
+        background.fillStyle = glow;
+        background.fillRect(0, 0, width, height);
+      }
 
       stars = seoulStars.map(([azimuth, altitude, magnitude]) => {
         const theta = azimuth * Math.PI * 2;
@@ -367,6 +450,8 @@ export function WaterRipples() {
         stars = stars.filter((_, index) => index % stride === 0);
       }
 
+      if (home) wake = new Float32Array(stars.length * 2);
+      if (batch) points = new Float32Array(stars.length * 4);
       cancelAnimationFrame(frame);
       pointer = undefined;
       lensStrength = 0;
@@ -393,6 +478,12 @@ export function WaterRipples() {
       pointer = undefined;
     }
 
+    function fallback() {
+      batch?.dispose();
+      batch = null;
+      resize();
+    }
+    field?.addEventListener("webglcontextlost", fallback);
     document.addEventListener("visibilitychange", resize);
     window.addEventListener("portfolio:ready", resize);
     const size = new ResizeObserver(resize);
@@ -408,6 +499,8 @@ export function WaterRipples() {
       cancelAnimationFrame(frame);
       document.removeEventListener("visibilitychange", resize);
       window.removeEventListener("portfolio:ready", resize);
+      field?.removeEventListener("webglcontextlost", fallback);
+      batch?.dispose();
       size.disconnect();
       theme.disconnect();
       reducedMotion.removeEventListener("change", resize);
@@ -417,5 +510,8 @@ export function WaterRipples() {
     };
   }, [home]);
 
-  return <canvas ref={ref} className="water-surface" aria-hidden="true" />;
+  return <>
+    {home && <canvas ref={layer} className="water-surface" aria-hidden="true" />}
+    <canvas ref={ref} className="water-surface" aria-hidden="true" />
+  </>;
 }
